@@ -10,5 +10,5 @@ data/
 dist/
 
 # Personal source documents (health data of real people): kept locally, not published
-piano_a.pdf
-piano_b.pdf
+/piano_a.pdf
+/piano_b.pdf
