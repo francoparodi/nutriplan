@@ -6,26 +6,26 @@ from tests.conftest import make_client
 
 
 def test_login_and_roles(app_client, login):
-    for u in ("franco", "giorgia", "medico", "admin"):
+    for u in ("mario", "anna", "medico", "admin"):
         c = login(u)
         assert c.get("/api/auth/me").json()["username"] == u
     bad = make_client(app_client.app)
-    assert bad.post("/api/auth/login", json={"username": "franco", "password": "x"}).status_code == 401
+    assert bad.post("/api/auth/login", json={"username": "mario", "password": "x"}).status_code == 401
     assert make_client(app_client.app).get("/api/auth/me").status_code == 401
 
 
 def test_csrf_header_required(login, app_client):
-    c = login("franco")
+    c = login("mario")
     c.headers.pop("X-Requested-With")
     assert c.post("/api/auth/logout").status_code == 403
 
 
 def test_isolation(login):
-    med, adm, fr = login("medico"), login("admin"), login("franco")
+    med, adm, fr = login("medico"), login("admin"), login("mario")
     pats = med.get("/api/patients").json()
-    assert {p["username"] for p in pats} == {"franco", "giorgia"}
-    gid = next(p["id"] for p in pats if p["username"] == "giorgia")
-    fid = next(p["id"] for p in pats if p["username"] == "franco")
+    assert {p["username"] for p in pats} == {"mario", "anna"}
+    gid = next(p["id"] for p in pats if p["username"] == "anna")
+    fid = next(p["id"] for p in pats if p["username"] == "mario")
     assert fr.get(f"/api/patients/{gid}").status_code == 404
     assert fr.get(f"/api/patients/{fid}").status_code == 200
     assert adm.get("/api/patients").status_code == 403
@@ -35,7 +35,7 @@ def test_isolation(login):
 
 
 def test_seed_diets_and_day(login):
-    fr = login("franco")
+    fr = login("mario")
     me = fr.get("/api/auth/me").json()
     d = fr.get(f"/api/patients/{me['id']}/day/{date.today()}").json()
     names = [m["name"] for m in d["meals"]]
@@ -46,15 +46,15 @@ def test_seed_diets_and_day(login):
     assert len(cena["options"]) == 6  # inherited from lunch
     carne = next(i for i in pranzo["options"][3]["items"] if i["name"] == "Carne")
     assert any(s["name"].startswith("Ricotta") and s["qty_text"] == "120 g" for s in carne["substitutes"])
-    giorgia = login("giorgia")
-    gid = giorgia.get("/api/auth/me").json()["id"]
-    gd = giorgia.get(f"/api/patients/{gid}/day/{date.today()}").json()
+    anna = login("anna")
+    gid = anna.get("/api/auth/me").json()["id"]
+    gd = anna.get(f"/api/patients/{gid}/day/{date.today()}").json()
     assert [m["name"] for m in gd["meals"]][:2] == ["Mattina", "Pranzo"]
     assert len(next(x for x in gd["diet"] and gd["meals"] if x["name"] == "Cena")["options"]) == 7
 
 
 def test_logging_flow(login):
-    fr = login("franco")
+    fr = login("mario")
     pid = fr.get("/api/auth/me").json()["id"]
     day = date.today()
     d = fr.get(f"/api/patients/{pid}/day/{day}").json()
@@ -116,7 +116,7 @@ def test_logging_flow(login):
 
 
 def test_patient_cannot_edit_diet(login):
-    fr = login("franco")
+    fr = login("mario")
     pid = fr.get("/api/auth/me").json()["id"]
     diets = fr.get(f"/api/patients/{pid}/diets").json()
     assert len(diets) == 1
@@ -130,7 +130,7 @@ def test_patient_cannot_edit_diet(login):
 def test_diet_edit_copy_delete(login):
     med = login("medico")
     diets = med.get("/api/diets").json()
-    fd = next(d for d in diets if d["patient_name"] == "Franco Parodi")
+    fd = next(d for d in diets if d["patient_name"] == "Mario Rossi")
     doc = med.get(f"/api/diets/{fd['id']}").json()
     meal_ids = [m["id"] for m in doc["meals"]]
     doc["meals"][0]["options"][0]["items"][0]["qty"] = 200
@@ -169,10 +169,10 @@ def test_diet_edit_copy_delete(login):
 
 def test_one_shot_password(login, app_client):
     med = login("medico")
-    created = med.post("/api/patients", json={"full_name": "Mario Rossi", "username": "mario"}).json()
+    created = med.post("/api/patients", json={"full_name": "Luca Verdi", "username": "luca"}).json()
     temp = created["temporary_password"]
     c = make_client(app_client.app)
-    assert c.post("/api/auth/login", json={"username": "mario", "password": temp}).json()[
+    assert c.post("/api/auth/login", json={"username": "luca", "password": temp}).json()[
         "must_change_password"
     ]
     pid = created["id"]
@@ -195,9 +195,9 @@ def test_one_shot_password(login, app_client):
     assert c.get(f"/api/patients/{pid}").status_code == 401  # sessions revoked
     c2 = make_client(app_client.app)
     assert (
-        c2.post("/api/auth/login", json={"username": "mario", "password": "Nuova-pass-1"}).status_code == 401
+        c2.post("/api/auth/login", json={"username": "luca", "password": "Nuova-pass-1"}).status_code == 401
     )
-    assert c2.post("/api/auth/login", json={"username": "mario", "password": t2}).json()[
+    assert c2.post("/api/auth/login", json={"username": "luca", "password": t2}).json()[
         "must_change_password"
     ]
 
@@ -266,9 +266,9 @@ def test_doctor_backup_restore_isolated(login, app_client):
     assert bk.status_code == 200
     z = zipfile.ZipFile(io.BytesIO(bk.content))
     users = z.read("data/users.json").decode()
-    assert "paz3" not in users and "franco" in users
+    assert "paz3" not in users and "mario" in users
     # change the doctor's data, then restore
-    pid = next(p["id"] for p in med.get("/api/patients").json() if p["username"] == "giorgia")
+    pid = next(p["id"] for p in med.get("/api/patients").json() if p["username"] == "anna")
     med.delete(f"/api/patients/{pid}")
     med.post("/api/patients", json={"full_name": "Extra Paz", "username": "extrapaz"})
     r = med.post("/api/doctor/restore", files={"file": ("b.zip", bk.content, "application/zip")})
@@ -286,7 +286,7 @@ def test_doctor_backup_restore_isolated(login, app_client):
     # the restored patient can log in with their original password
     assert (
         make_client(app_client.app)
-        .post("/api/auth/login", json={"username": "giorgia", "password": "giorgia"})
+        .post("/api/auth/login", json={"username": "anna", "password": "anna"})
         .status_code
         == 200
     )
@@ -305,20 +305,20 @@ def test_admin_tools(login):
     assert r.status_code == 200, r.text
     # after a full restore every session is cleared
     assert adm.get("/api/auth/me").status_code == 401
-    c = login("franco")
+    c = login("mario")
     assert c.get("/api/auth/me").status_code == 200
     assert login("medico").get("/api/patients").status_code == 200
 
 
 def test_deactivated_user_blocked(login, app_client):
     med = login("medico")
-    pid = next(p["id"] for p in med.get("/api/patients").json() if p["username"] == "giorgia")
-    gi = login("giorgia")
+    pid = next(p["id"] for p in med.get("/api/patients").json() if p["username"] == "anna")
+    gi = login("anna")
     med.post(f"/api/patients/{pid}/active", json={"active": False})
     assert gi.get("/api/auth/me").status_code == 401
     assert (
         make_client(app_client.app)
-        .post("/api/auth/login", json={"username": "giorgia", "password": "giorgia"})
+        .post("/api/auth/login", json={"username": "anna", "password": "anna"})
         .status_code
         == 403
     )
@@ -327,7 +327,7 @@ def test_deactivated_user_blocked(login, app_client):
 
 def test_assign_conflict_replace_and_pause(login):
     med = login("medico")
-    pid = next(p["id"] for p in med.get("/api/patients").json() if p["username"] == "franco")
+    pid = next(p["id"] for p in med.get("/api/patients").json() if p["username"] == "mario")
     new = med.post("/api/diets", json={"name": "Seconda dieta"}).json()
     start = (date.today() + timedelta(days=7)).isoformat()
     r = med.post(f"/api/diets/{new['id']}/assign", json={"patient_id": pid, "start_date": start})
@@ -375,7 +375,7 @@ def test_admin_delete_users(login, app_client):
     r = adm.delete(f"/api/admin/users/{doc['id']}")
     assert r.status_code == 200 and r.json()["patients_deleted"] == 1
     names = {u["username"] for u in adm.get("/api/admin/users").json()}
-    assert not names & {"dottdel", "pazdel", "pazdel2"} and {"medico", "franco"} <= names
+    assert not names & {"dottdel", "pazdel", "pazdel2"} and {"medico", "mario"} <= names
     assert c.get("/api/auth/me").status_code == 401
     # the admin cannot delete themselves
     me = adm.get("/api/auth/me").json()["id"]
@@ -383,7 +383,7 @@ def test_admin_delete_users(login, app_client):
 
 
 def test_patient_upload_visible_to_doctor(login):
-    fr, med = login("franco"), login("medico")
+    fr, med = login("mario"), login("medico")
     pid = fr.get("/api/auth/me").json()["id"]
     r = fr.post(
         f"/api/patients/{pid}/documents",
@@ -407,7 +407,7 @@ def test_patient_upload_visible_to_doctor(login):
 
 
 def test_patient_photo(login, app_client):
-    fr, med, gi = login("franco"), login("medico"), login("giorgia")
+    fr, med, gi = login("mario"), login("medico"), login("anna")
     pid = fr.get("/api/auth/me").json()["id"]
     assert fr.get(f"/api/patients/{pid}/photo").status_code == 404
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
@@ -426,13 +426,13 @@ def test_patient_photo(login, app_client):
         med.post("/api/doctor/restore", files={"file": ("b.zip", bk, "application/zip")}).status_code == 200
     )
     assert med.get(f"/api/patients/{pid}/photo").content == png
-    fr = login("franco")  # restored patients must log in again
+    fr = login("mario")  # restored patients must log in again
     assert fr.delete(f"/api/patients/{pid}/photo").status_code == 200
     assert fr.get(f"/api/patients/{pid}/photo").status_code == 404
 
 
 def test_visits(login):
-    med, fr, gi = login("medico"), login("franco"), login("giorgia")
+    med, fr, gi = login("medico"), login("mario"), login("anna")
     pid = fr.get("/api/auth/me").json()["id"]
     r = med.post(
         f"/api/patients/{pid}/visits",
@@ -484,7 +484,7 @@ def test_visits(login):
 
 
 def test_doctor_photo(login, app_client):
-    med, fr = login("medico"), login("franco")
+    med, fr = login("medico"), login("mario")
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
     assert med.get("/api/auth/photo").status_code == 404
     assert fr.put("/api/auth/photo", files={"file": ("x.png", png, "image/png")}).status_code == 403
@@ -504,7 +504,7 @@ def test_doctor_photo(login, app_client):
 
 
 def test_quantity_adjustments(login):
-    fr, med = login("franco"), login("medico")
+    fr, med = login("mario"), login("medico")
     pid = fr.get("/api/auth/me").json()["id"]
     day = date.today()
     d = fr.get(f"/api/patients/{pid}/day/{day}").json()
@@ -563,20 +563,20 @@ def test_quantity_adjustments(login):
 
 
 def test_contacts(login):
-    med, fr = login("medico"), login("franco")
+    med, fr = login("medico"), login("mario")
     r = fr.put(
         "/api/auth/preferences",
         json={
             "phone": "+39 333 1234567",
             "whatsapp": "+393331234567",
-            "telegram": "@franco",
-            "instagram": "franco.p",
-            "website": "franco.example.org",
+            "telegram": "@mario",
+            "instagram": "mario.p",
+            "website": "mario.example.org",
         },
     )
     assert r.status_code == 200
     me = r.json()["contacts"]
-    assert me["website"] == "https://franco.example.org" and me["telegram"] == "@franco"
+    assert me["website"] == "https://mario.example.org" and me["telegram"] == "@mario"
     assert fr.put("/api/auth/preferences", json={"website": "javascript:alert(1)"}).status_code == 400
     assert fr.put("/api/auth/preferences", json={"instagram": "data:text/html,x"}).status_code == 400
     # the doctor sees them in the patient record, and the patient sees the doctor's contacts
@@ -592,7 +592,7 @@ def test_contacts(login):
 
 
 def test_patient_reports_health_and_doctor_sees_it(login):
-    fr, med, gi = login("franco"), login("medico"), login("giorgia")
+    fr, med, gi = login("mario"), login("medico"), login("anna")
     pid = fr.get("/api/auth/me").json()["id"]
     r = fr.put(
         f"/api/patients/{pid}/health",
@@ -627,9 +627,9 @@ def _fake_pdf(title, pages):
 
 
 def test_import_diet_from_pdf(login, app_client):
-    med, fr, adm = login("medico"), login("franco"), login("admin")
-    franco = _fake_pdf("Parodi_Franco_piano_alimentare", 7)
-    r = med.post("/api/diets/import-pdf", files={"file": ("qualsiasi.pdf", franco, "application/pdf")})
+    med, fr, adm = login("medico"), login("mario"), login("admin")
+    plan_a_pdf = _fake_pdf("Piano_alimentare_A", 7)
+    r = med.post("/api/diets/import-pdf", files={"file": ("qualsiasi.pdf", plan_a_pdf, "application/pdf")})
     assert r.status_code == 200, r.text
     d = r.json()
     assert (
@@ -637,9 +637,9 @@ def test_import_diet_from_pdf(login, app_client):
         and len(d["groups"]) == 9
         and [m["name"] for m in d["meals"]][:3] == ["Colazione", "Metà mattina", "Pranzo"]
     )
-    giorgia = _fake_pdf("scan_0001", 6)
+    plan_b_pdf = _fake_pdf("scan_0001", 6)
     r = med.post(
-        "/api/diets/import-pdf", files={"file": ("Giorgia.pdf", giorgia, "application/pdf")}
+        "/api/diets/import-pdf", files={"file": ("piano_b.pdf", plan_b_pdf, "application/pdf")}
     )  # recognised by file name
     assert r.status_code == 200 and len(r.json()["groups"]) == 6
     # unknown / not a PDF / patient
@@ -657,7 +657,7 @@ def test_import_diet_from_pdf(login, app_client):
     )
     assert (
         fr.post(
-            "/api/diets/import-pdf", files={"file": ("Franco.pdf", franco, "application/pdf")}
+            "/api/diets/import-pdf", files={"file": ("piano_a.pdf", plan_a_pdf, "application/pdf")}
         ).status_code
         == 403
     )
@@ -668,20 +668,20 @@ def test_import_diet_from_pdf(login, app_client):
     r = adm.post(
         "/api/admin/import-diet-pdf",
         data={"doctor_id": doc_id},
-        files={"file": ("Franco.pdf", franco, "application/pdf")},
+        files={"file": ("piano_a.pdf", plan_a_pdf, "application/pdf")},
     )
     assert r.status_code == 200 and r.json()["doctor"] == "medico"
     assert (
         adm.post(
             "/api/admin/import-diet-pdf",
             data={"doctor_id": "nope"},
-            files={"file": ("Franco.pdf", franco, "application/pdf")},
+            files={"file": ("piano_a.pdf", plan_a_pdf, "application/pdf")},
         ).status_code
         == 400
     )
     # imported diets are visible to the doctor as templates
     names = [x["name"] for x in med.get("/api/diets").json() if x["patient_id"] is None]
-    assert names.count("Piano alimentare - Parodi Franco") >= 2
+    assert names.count("Piano alimentare - Rossi Mario") >= 2
 
 
 def test_admin_moves_patients_between_doctors(login, app_client):
@@ -700,10 +700,10 @@ def test_admin_moves_patients_between_doctors(login, app_client):
     d1 = next(u for u in users if u["username"] == "medico")
     d2 = next(u for u in users if u["username"] == "dottmove")
     pat = adm.get(f"/api/admin/doctors/{d1['id']}/patients").json()
-    assert {p["username"] for p in pat} >= {"franco", "giorgia"}
-    fr_id = next(p["id"] for p in pat if p["username"] == "franco")
-    # franco has a diary entry, a weight and an assigned diet before the move
-    fr = login("franco")
+    assert {p["username"] for p in pat} >= {"mario", "anna"}
+    fr_id = next(p["id"] for p in pat if p["username"] == "mario")
+    # mario has a diary entry, a weight and an assigned diet before the move
+    fr = login("mario")
     fr.put(f"/api/patients/{fr_id}/weights/{date.today()}", json={"kg": 80})
     # invalid requests
     assert (
@@ -719,15 +719,15 @@ def test_admin_moves_patients_between_doctors(login, app_client):
         ).status_code
         == 400
     )
-    # move only franco
+    # move only mario
     r = adm.post(
         "/api/admin/move-patients",
         json={"from_doctor_id": d1["id"], "to_doctor_id": d2["id"], "patient_ids": [fr_id]},
     )
     assert r.status_code == 200 and r.json()["moved"] == 1 and r.json()["diets"] >= 1
-    assert "franco" not in {p["username"] for p in med.get("/api/patients").json()}
-    assert "giorgia" in {p["username"] for p in med.get("/api/patients").json()}
-    assert {p["username"] for p in c2.get("/api/patients").json()} == {"franco"}
+    assert "mario" not in {p["username"] for p in med.get("/api/patients").json()}
+    assert "anna" in {p["username"] for p in med.get("/api/patients").json()}
+    assert {p["username"] for p in c2.get("/api/patients").json()} == {"mario"}
     assert med.get(f"/api/patients/{fr_id}").status_code == 404  # the old doctor lost access
     assert c2.get(f"/api/patients/{fr_id}").status_code == 200
     assert c2.get(f"/api/patients/{fr_id}/weights").json()[-1]["kg"] == 80
@@ -737,18 +737,18 @@ def test_admin_moves_patients_between_doctors(login, app_client):
     assert c2.get(f"/api/diets/{did}").status_code == 200  # nested rows moved too
     assert med.get(f"/api/diets/{did}").status_code == 404
     # the patient keeps working and sees the same data
-    assert login("franco").get(f"/api/patients/{fr_id}/diets").json()
+    assert login("mario").get(f"/api/patients/{fr_id}/diets").json()
     # a doctor backup of the new doctor contains the patient; the old one does not
     import io
     import zipfile
 
     z2 = zipfile.ZipFile(io.BytesIO(c2.get("/api/doctor/backup").content)).read("data/users.json").decode()
     z1 = zipfile.ZipFile(io.BytesIO(med.get("/api/doctor/backup").content)).read("data/users.json").decode()
-    assert "franco" in z2 and "franco" not in z1
+    assert "mario" in z2 and "mario" not in z1
     # move everyone else back: "all"
     r = adm.post("/api/admin/move-patients", json={"from_doctor_id": d2["id"], "to_doctor_id": d1["id"]})
     assert r.json()["moved"] == 1
-    assert {"franco", "giorgia"} <= {p["username"] for p in med.get("/api/patients").json()}
+    assert {"mario", "anna"} <= {p["username"] for p in med.get("/api/patients").json()}
 
 
 def test_conversion_raw_cooked_editable(login):

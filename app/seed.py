@@ -29,10 +29,10 @@ def _user(db: Session, username, pw, role, full_name, doctor_id=None, email=""):
 
 
 def seed_demo(db: Session):
-    from .seed_data import franco, giorgia
+    from .seed_data import plan_a, plan_b
 
     doc = _user(db, "medico", "medico", "doctor", "Dott. Medico", email="medico@example.org")
-    for username, name, fn in (("franco", "Franco Parodi", franco), ("giorgia", "Giorgia Bernardi", giorgia)):
+    for username, name, fn in (("mario", "Mario Rossi", plan_a), ("anna", "Anna Bianchi", plan_b)):
         p = _user(db, username, username, "patient", name, doctor_id=doc.id)
         db.add(PatientProfile(patient_id=p.id, doctor_id=doc.id, custom=[]))
         diet = Diet(id=uuid.uuid4(), doctor_id=doc.id, name="tmp", start_date=today())
@@ -43,7 +43,7 @@ def seed_demo(db: Session):
         data.start_date = today()
         save_diet(db, doc, diet, data)
     db.commit()
-    log.info("Demo data created (admin, medico, franco, giorgia)")
+    log.info("Demo data created (admin, medico, mario, anna)")
 
 
 def init_db(engine, SessionLocal):

@@ -504,14 +504,14 @@ export const DICT: Record<Lang, Record<string, string>> = {
     import_pdf: "Importa da PDF",
     import_pdf_done: "Dieta importata",
     import_pdf_help:
-      "Carica un piano alimentare in PDF (Franco.pdf, Giorgia.pdf): viene creata come dieta modello",
+      "Carica un piano alimentare in PDF (piano_a.pdf, piano_b.pdf): viene creata come dieta modello",
     import_admin_help:
-      "Carica Franco.pdf o Giorgia.pdf per creare le diete già pronte come modelli nell'account del medico scelto. Le diete non sono assegnate a nessun paziente.",
+      "Carica piano_a.pdf o piano_b.pdf per creare le diete già pronte come modelli nell'account del medico scelto. Le diete non sono assegnate a nessun paziente.",
     import_target_doctor: "Medico destinatario",
     import_pdf_files: "File PDF",
     import_need_doctor: "Serve almeno un medico attivo.",
     err_pdf_not_recognized:
-      "PDF non riconosciuto: al momento si possono importare solo i piani Franco.pdf e Giorgia.pdf.",
+      "PDF non riconosciuto: al momento si possono importare solo i piani piano_a.pdf e piano_b.pdf.",
     err_not_a_pdf: "Il file non è un PDF valido.",
     err_invalid_doctor: "Medico non valido.",
     move_patients: "Sposta pazienti",
@@ -1027,14 +1027,14 @@ export const DICT: Record<Lang, Record<string, string>> = {
     nav_import: "Import diets",
     import_pdf: "Import from PDF",
     import_pdf_done: "Diet imported",
-    import_pdf_help: "Upload a meal plan PDF (Franco.pdf, Giorgia.pdf): it is created as a template diet",
+    import_pdf_help: "Upload a meal plan PDF (piano_a.pdf, piano_b.pdf): it is created as a template diet",
     import_admin_help:
-      "Upload Franco.pdf or Giorgia.pdf to create the ready-made diets as templates in the chosen doctor's account. The diets are not assigned to any patient.",
+      "Upload piano_a.pdf or piano_b.pdf to create the ready-made diets as templates in the chosen doctor's account. The diets are not assigned to any patient.",
     import_target_doctor: "Target doctor",
     import_pdf_files: "PDF files",
     import_need_doctor: "At least one active doctor is required.",
     err_pdf_not_recognized:
-      "PDF not recognised: only the Franco.pdf and Giorgia.pdf plans can be imported at the moment.",
+      "PDF not recognised: only the piano_a.pdf and piano_b.pdf plans can be imported at the moment.",
     err_not_a_pdf: "The file is not a valid PDF.",
     err_invalid_doctor: "Invalid doctor.",
     move_patients: "Move patients",
