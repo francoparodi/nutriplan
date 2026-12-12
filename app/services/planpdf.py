@@ -1,4 +1,4 @@
-"""Meal plan PDF, laid out like the paper plans (piano_a.pdf)."""
+"""Meal plan PDF, laid out like the original paper plans."""
 
 import io
 from xml.sax.saxutils import escape

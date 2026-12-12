@@ -4,7 +4,7 @@ import { useDialogs } from "./Dialogs";
 import { Icon } from "./Icon";
 import { useI18n } from "../i18n";
 
-/** Uploads a PDF meal plan (piano_a.pdf / piano_b.pdf) and creates the diet as a template. */
+/** Uploads a PDF meal plan (demo plan A or B) and creates the diet as a template. */
 export function ImportPdfButton({ onImported }: { onImported: (dietId: string) => void }) {
   const { t } = useI18n();
   const { run } = useDialogs();

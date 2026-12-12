@@ -1,4 +1,4 @@
-"""Piani alimentari dimostrativi, trascritti da piano_a.pdf e piano_b.pdf."""
+"""Demo meal plans A and B, transcribed from two paper plans (personal data removed)."""
 
 from .services.diet import DietIn
 
@@ -285,7 +285,7 @@ def plan_a() -> DietIn:
     return DietIn.model_validate(
         {
             "name": "Piano alimentare - Rossi Mario",
-            "description": "Piano dimostrativo (da piano_a.pdf)",
+            "description": "Piano dimostrativo A",
             "notes": "\n".join(NOTES),
             "conversion": [
                 {"name": n, "raw": r}
@@ -496,7 +496,7 @@ def plan_b() -> DietIn:
     return DietIn.model_validate(
         {
             "name": "Piano alimentare - Bianchi Anna",
-            "description": "Piano dimostrativo (da piano_b.pdf)",
+            "description": "Piano dimostrativo B",
             "notes": "\n".join([*NOTES, "Acqua e limone sempre"]),
             "conversion": [
                 {"name": n, "raw": r}
