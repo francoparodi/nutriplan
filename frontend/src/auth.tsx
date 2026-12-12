@@ -23,29 +23,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { setTheme } = usePrefs();
 
   /** Preferences stored in this browser win; the server value is only the initial one on a new browser. */
-  const adopt = useCallback((u: User) => {
-    if (!storedLang()) setLang(u.lang);
-    if (!storedTheme()) setTheme(u.theme);
-    setUser(u);
-  }, [setLang, setTheme]);
+  const adopt = useCallback(
+    (u: User) => {
+      if (!storedLang()) setLang(u.lang);
+      if (!storedTheme()) setTheme(u.theme);
+      setUser(u);
+    },
+    [setLang, setTheme],
+  );
 
   useEffect(() => {
-    setOnUnauthorized(() => { setUser((cur) => { if (cur) setExpired(true); return null; }); });
-    api.get<User>("/api/auth/me").then(adopt).catch(() => undefined).finally(() => setReady(true));
+    setOnUnauthorized(() => {
+      setUser((cur) => {
+        if (cur) setExpired(true);
+        return null;
+      });
+    });
+    api
+      .get<User>("/api/auth/me")
+      .then(adopt)
+      .catch(() => undefined)
+      .finally(() => setReady(true));
     return () => setOnUnauthorized(null);
   }, [adopt]);
 
-  const value = useMemo<AuthValue>(() => ({
-    user, ready, sessionExpired,
-    login: async (username, password) => {
-      const u = await api.post<User>("/api/auth/login", { username, password });
-      setExpired(false);
-      adopt(u);
-      return u;
-    },
-    logout: async () => { await api.post("/api/auth/logout").catch(() => undefined); setUser(null); },
-    patchUser: (p) => setUser((u) => (u ? { ...u, ...p } : u)),
-  }), [user, ready, sessionExpired, adopt]);
+  const value = useMemo<AuthValue>(
+    () => ({
+      user,
+      ready,
+      sessionExpired,
+      login: async (username, password) => {
+        const u = await api.post<User>("/api/auth/login", { username, password });
+        setExpired(false);
+        adopt(u);
+        return u;
+      },
+      logout: async () => {
+        await api.post("/api/auth/logout").catch(() => undefined);
+        setUser(null);
+      },
+      patchUser: (p) => setUser((u) => (u ? { ...u, ...p } : u)),
+    }),
+    [user, ready, sessionExpired, adopt],
+  );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -24,20 +24,40 @@ def _data(db, user, pid, date_from, date_to, lang):
 
 
 @router.get("/{pid}/report.pdf")
-def report_pdf(pid: str, request: Request, date_from: date | None = None, date_to: date | None = None,
-               lang: str | None = None, user: User = Depends(active_user), db: Session = Depends(get_db)):
+def report_pdf(
+    pid: str,
+    request: Request,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    lang: str | None = None,
+    user: User = Depends(active_user),
+    db: Session = Depends(get_db),
+):
     p, data, dn, a, b = _data(db, user, pid, date_from, date_to, lang)
     out = reports.report_pdf(data, dn)
     audit(db, user, "report_pdf", "report", f"{p.username} {a}..{b}", request)
-    return Response(out, media_type="application/pdf", headers={
-        "Content-Disposition": f'attachment; filename="nutriplan_{p.username}_{a}_{b}.pdf"'})
+    return Response(
+        out,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="nutriplan_{p.username}_{a}_{b}.pdf"'},
+    )
 
 
 @router.get("/{pid}/report.xlsx")
-def report_xlsx(pid: str, request: Request, date_from: date | None = None, date_to: date | None = None,
-                lang: str | None = None, user: User = Depends(active_user), db: Session = Depends(get_db)):
+def report_xlsx(
+    pid: str,
+    request: Request,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    lang: str | None = None,
+    user: User = Depends(active_user),
+    db: Session = Depends(get_db),
+):
     p, data, dn, a, b = _data(db, user, pid, date_from, date_to, lang)
     out = reports.report_xlsx(data, dn)
     audit(db, user, "report_xlsx", "report", f"{p.username} {a}..{b}", request)
-    return Response(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={
-        "Content-Disposition": f'attachment; filename="nutriplan_{p.username}_{a}_{b}.xlsx"'})
+    return Response(
+        out,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="nutriplan_{p.username}_{a}_{b}.xlsx"'},
+    )

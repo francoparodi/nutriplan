@@ -11,14 +11,12 @@ def _bool(name: str, default: bool) -> bool:
     return v.strip().lower() in ("1", "true", "yes", "on")
 
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL", "postgresql+psycopg://nutriplan:nutriplan@localhost:55432/nutriplan"
-)
-# Cookie "Secure": mettere true quando l'app e' servita via HTTPS (consigliato in produzione).
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+psycopg://nutriplan:nutriplan@localhost:55432/nutriplan")
+# "Secure" cookie flag: set to true when the app is served over HTTPS (recommended in production).
 COOKIE_SECURE = _bool("COOKIE_SECURE", False)
 SESSION_DAYS = int(os.getenv("SESSION_DAYS", "180"))
 APP_TZ = ZoneInfo(os.getenv("APP_TZ", "Europe/Rome"))
-# Crea gli utenti/diete dimostrativi al primo avvio (database vuoto).
+# Create the demo users and diets on the first start (empty database).
 SEED_DEMO = _bool("SEED_DEMO", True)
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "15"))
 MAX_BACKUP_MB = int(os.getenv("MAX_BACKUP_MB", "500"))
@@ -26,7 +24,7 @@ ONLINE_WINDOW_MIN = 5
 METRICS_INTERVAL_S = int(os.getenv("METRICS_INTERVAL_S", "60"))
 METRICS_RETENTION_DAYS = 14
 LOG_RETENTION_DAYS = int(os.getenv("LOG_RETENTION_DAYS", "180"))
-# Password dell'utente "admin" creato al primo avvio (cambiarla dopo il primo accesso!).
+# Password of the "admin" user created on the first start (change it after the first login!).
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
 
 # Version shown in the web interface. release.sh stamps the git tag (or the commit) into the image

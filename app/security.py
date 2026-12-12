@@ -1,4 +1,5 @@
 import hashlib
+import re as _re
 import secrets
 import string
 import time
@@ -34,7 +35,7 @@ def one_shot_password(n: int = 10) -> str:
 
 
 class LoginThrottle:
-    """Blocca temporaneamente dopo troppi tentativi falliti (per utente+IP), in memoria."""
+    """Temporarily blocks logins after too many failures (per user + IP), in memory."""
 
     def __init__(self, max_fail=6, window=600):
         self.max_fail, self.window = max_fail, window
@@ -63,7 +64,7 @@ _IMG_MAGIC = [(b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png
 
 
 def image_mime(data: bytes) -> str | None:
-    """Tipo immagine dedotto dal contenuto (il Content-Type del client non e' affidabile)."""
+    """Image type detected from the content (the client's Content-Type cannot be trusted)."""
     for sig, mime in _IMG_MAGIC:
         if data.startswith(sig):
             return mime
@@ -71,8 +72,6 @@ def image_mime(data: bytes) -> str | None:
         return "image/webp"
     return None
 
-
-import re as _re
 
 CONTACT_FIELDS = ("phone", "whatsapp", "telegram", "instagram", "facebook", "website")
 _SCHEME = _re.compile(r"^[a-z][a-z0-9+.\-]*:", _re.I)

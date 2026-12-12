@@ -25,12 +25,18 @@ def doctor_backup(request: Request, user: User = Depends(doctor_user), db: Sessi
     data = export_zip(db, "doctor", user)
     audit(db, user, "backup_export", "backup", "medico", request)
     fn = f"nutriplan_backup_{user.username}_{datetime.now():%Y%m%d_%H%M}.zip"
-    return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{fn}"'})
+    return Response(
+        data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{fn}"'}
+    )
 
 
 @router.post("/doctor/restore")
-def doctor_restore(request: Request, file: UploadFile = File(...), user: User = Depends(doctor_user),
-                   db: Session = Depends(get_db)):
+def doctor_restore(
+    request: Request,
+    file: UploadFile = File(...),
+    user: User = Depends(doctor_user),
+    db: Session = Depends(get_db),
+):
     counts = restore_zip(db, _read_upload(file), "doctor", user)
     audit(db, user, "backup_restore", "backup", str(counts), request)
     return {"ok": True, "counts": counts}
@@ -41,12 +47,18 @@ def admin_backup(request: Request, user: User = Depends(admin_user), db: Session
     data = export_zip(db, "full")
     audit(db, user, "backup_export", "backup", "completo", request)
     fn = f"nutriplan_full_backup_{datetime.now():%Y%m%d_%H%M}.zip"
-    return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{fn}"'})
+    return Response(
+        data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{fn}"'}
+    )
 
 
 @router.post("/admin/restore")
-def admin_restore(request: Request, file: UploadFile = File(...), user: User = Depends(admin_user),
-                  db: Session = Depends(get_db)):
+def admin_restore(
+    request: Request,
+    file: UploadFile = File(...),
+    user: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+):
     counts = restore_zip(db, _read_upload(file), "full")
     audit(db, None, "backup_restore_full", "backup", str(counts), request, username=user.username)
     return {"ok": True, "counts": counts}

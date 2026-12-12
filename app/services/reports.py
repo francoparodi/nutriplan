@@ -1,4 +1,5 @@
-"""Resoconto di un intervallo di date (PDF / Excel) per medico e paziente."""
+"""Report over a date range (PDF / Excel) for doctor and patient."""
+
 import io
 from datetime import date, timedelta
 from xml.sax.saxutils import escape
@@ -12,7 +13,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,26 +23,96 @@ from .day import progress
 from .diet import diet_to_dict
 
 T = {
-    "it": {"title": "Resoconto alimentare", "patient": "Paziente", "period": "Periodo", "doctor": "Medico",
-           "generated": "Generato il", "summary": "Riepilogo", "weights": "Andamento del peso", "meals": "Diario dei pasti",
-           "date": "Data", "meal": "Pasto", "status": "Stato", "detail": "Cosa è stato mangiato", "note": "Note",
-           "done": "Come da dieta", "off_plan": "Fuori dieta", "skipped": "Saltato", "missing": "Non compilato",
-           "kg": "Peso (kg)", "avg_adh": "Aderenza media (%)", "n_done": "Pasti come da dieta",
-           "n_off": "Pasti fuori dieta", "n_skip": "Pasti saltati", "n_miss": "Pasti non compilati",
-           "n_subs": "Sostituzioni usate", "adjusted": "Quantità modificata", "n_adjusted": "Pasti con quantità modificate", "planned": "previsto", "changed": "Modificata", "w_first": "Peso iniziale", "w_last": "Peso finale", "w_delta": "Variazione",
-           "birth": "Data di nascita", "height": "Altezza (cm)", "goal": "Peso obiettivo (kg)", "adh": "Aderenza (%)",
-           "required": "Pasti previsti", "subs": "Sostituzioni", "sheet_sum": "Riepilogo", "sheet_meals": "Pasti",
-           "sheet_w": "Peso", "sheet_days": "Giorni", "extras": "Extra", "page": "Pagina"},
-    "en": {"title": "Food diary report", "patient": "Patient", "period": "Period", "doctor": "Doctor",
-           "generated": "Generated on", "summary": "Summary", "weights": "Weight trend", "meals": "Meal diary",
-           "date": "Date", "meal": "Meal", "status": "Status", "detail": "What was eaten", "note": "Notes",
-           "done": "As planned", "off_plan": "Off plan", "skipped": "Skipped", "missing": "Not filled in",
-           "kg": "Weight (kg)", "avg_adh": "Average adherence (%)", "n_done": "Meals as planned",
-           "n_off": "Meals off plan", "n_skip": "Meals skipped", "n_miss": "Meals not filled in",
-           "n_subs": "Substitutions used", "adjusted": "Quantity changed", "n_adjusted": "Meals with changed quantities", "planned": "planned", "changed": "Changed", "w_first": "Starting weight", "w_last": "Latest weight", "w_delta": "Change",
-           "birth": "Date of birth", "height": "Height (cm)", "goal": "Target weight (kg)", "adh": "Adherence (%)",
-           "required": "Planned meals", "subs": "Substitutions", "sheet_sum": "Summary", "sheet_meals": "Meals",
-           "sheet_w": "Weight", "sheet_days": "Days", "extras": "Extras", "page": "Page"},
+    "it": {
+        "title": "Resoconto alimentare",
+        "patient": "Paziente",
+        "period": "Periodo",
+        "doctor": "Medico",
+        "generated": "Generato il",
+        "summary": "Riepilogo",
+        "weights": "Andamento del peso",
+        "meals": "Diario dei pasti",
+        "date": "Data",
+        "meal": "Pasto",
+        "status": "Stato",
+        "detail": "Cosa è stato mangiato",
+        "note": "Note",
+        "done": "Come da dieta",
+        "off_plan": "Fuori dieta",
+        "skipped": "Saltato",
+        "missing": "Non compilato",
+        "kg": "Peso (kg)",
+        "avg_adh": "Aderenza media (%)",
+        "n_done": "Pasti come da dieta",
+        "n_off": "Pasti fuori dieta",
+        "n_skip": "Pasti saltati",
+        "n_miss": "Pasti non compilati",
+        "n_subs": "Sostituzioni usate",
+        "adjusted": "Quantità modificata",
+        "n_adjusted": "Pasti con quantità modificate",
+        "planned": "previsto",
+        "changed": "Modificata",
+        "w_first": "Peso iniziale",
+        "w_last": "Peso finale",
+        "w_delta": "Variazione",
+        "birth": "Data di nascita",
+        "height": "Altezza (cm)",
+        "goal": "Peso obiettivo (kg)",
+        "adh": "Aderenza (%)",
+        "required": "Pasti previsti",
+        "subs": "Sostituzioni",
+        "sheet_sum": "Riepilogo",
+        "sheet_meals": "Pasti",
+        "sheet_w": "Peso",
+        "sheet_days": "Giorni",
+        "extras": "Extra",
+        "page": "Pagina",
+    },
+    "en": {
+        "title": "Food diary report",
+        "patient": "Patient",
+        "period": "Period",
+        "doctor": "Doctor",
+        "generated": "Generated on",
+        "summary": "Summary",
+        "weights": "Weight trend",
+        "meals": "Meal diary",
+        "date": "Date",
+        "meal": "Meal",
+        "status": "Status",
+        "detail": "What was eaten",
+        "note": "Notes",
+        "done": "As planned",
+        "off_plan": "Off plan",
+        "skipped": "Skipped",
+        "missing": "Not filled in",
+        "kg": "Weight (kg)",
+        "avg_adh": "Average adherence (%)",
+        "n_done": "Meals as planned",
+        "n_off": "Meals off plan",
+        "n_skip": "Meals skipped",
+        "n_miss": "Meals not filled in",
+        "n_subs": "Substitutions used",
+        "adjusted": "Quantity changed",
+        "n_adjusted": "Meals with changed quantities",
+        "planned": "planned",
+        "changed": "Changed",
+        "w_first": "Starting weight",
+        "w_last": "Latest weight",
+        "w_delta": "Change",
+        "birth": "Date of birth",
+        "height": "Height (cm)",
+        "goal": "Target weight (kg)",
+        "adh": "Adherence (%)",
+        "required": "Planned meals",
+        "subs": "Substitutions",
+        "sheet_sum": "Summary",
+        "sheet_meals": "Meals",
+        "sheet_w": "Weight",
+        "sheet_days": "Days",
+        "extras": "Extras",
+        "page": "Page",
+    },
 }
 
 
@@ -52,44 +123,74 @@ def collect(db: Session, patient: User, a: date, b: date, lang: str = "it") -> d
     docs = {d.id: diet_to_dict(db, d) for d in diets}
     ordered = sorted(diets, key=lambda x: (x.start_date or date.min, x.created_at), reverse=True)
     logs: dict = {}
-    for l in db.scalars(select(MealLog).where(MealLog.patient_id == patient.id, MealLog.date >= a,
-                                              MealLog.date <= b).order_by(MealLog.date)):
-        logs.setdefault(l.date, {})[str(l.meal_id)] = l
+    for ml in db.scalars(
+        select(MealLog)
+        .where(MealLog.patient_id == patient.id, MealLog.date >= a, MealLog.date <= b)
+        .order_by(MealLog.date)
+    ):
+        logs.setdefault(ml.date, {})[str(ml.meal_id)] = ml
     rows = []
     cur, tdy = a, today()
     while cur <= b:
-        dt = next((x for x in ordered if (x.start_date or date.min) <= cur and (x.end_date is None or x.end_date >= cur)), None)
+        dt = next(
+            (
+                x
+                for x in ordered
+                if (x.start_date or date.min) <= cur and (x.end_date is None or x.end_date >= cur)
+            ),
+            None,
+        )
         dl = dict(logs.get(cur, {}))
         if dt:
             for m in docs[dt.id]["meals"]:
-                l = dl.pop(m["id"], None)
-                if l:
-                    rows.append(_row(cur, m["name"], l, t))
+                ml = dl.pop(m["id"], None)
+                if ml:
+                    rows.append(_row(cur, m["name"], ml, t))
                 elif m["required"] and m["kind"] == "meal" and cur < tdy:
-                    rows.append({"date": cur, "meal": m["name"], "status": "missing", "status_label": t["missing"],
-                                 "detail": "", "note": "", "adjusted": False, "adjustments": []})
-        for l in dl.values():  # registrazioni di pasti non piu' in dieta
-            rows.append(_row(cur, l.meal_name or "?", l, t))
+                    rows.append(
+                        {
+                            "date": cur,
+                            "meal": m["name"],
+                            "status": "missing",
+                            "status_label": t["missing"],
+                            "detail": "",
+                            "note": "",
+                            "adjusted": False,
+                            "adjustments": [],
+                        }
+                    )
+        for ml in dl.values():  # logs of meals no longer in the diet
+            rows.append(_row(cur, ml.meal_name or "?", ml, t))
         cur += timedelta(days=1)
     pr = db.get(PatientProfile, patient.id)
     return {"t": t, "patient": patient, "profile": pr, "a": a, "b": b, "rows": rows, "progress": prog}
 
 
-def _row(d, name, l: MealLog, t) -> dict:
+def _row(d, name, ml: MealLog, t) -> dict:
     parts = []
-    if l.status == "done":
-        if l.option_label:
-            parts.append(l.option_label)
-        for s in l.substitutions or []:
+    if ml.status == "done":
+        if ml.option_label:
+            parts.append(ml.option_label)
+        for s in ml.substitutions or []:
             parts.append(f"{s['item_name']} -> {s['name']} {s.get('qty_text', '')}".strip())
-        for e in l.extras or []:
+        for e in ml.extras or []:
             parts.append(f"{e['name']} x{e.get('count', 1)}")
-    adj = [f"{a['item_name']}: {a['planned']:g} {a.get('unit', '')} -> {a['actual']:g} {a.get('unit', '')} ({t['planned']}: {a['planned']:g})"
-           for a in (l.adjustments or [])]
-    if l.free_text:
-        parts.append(l.free_text)
-    return {"date": d, "meal": name, "status": l.status, "status_label": t.get(l.status, l.status),
-            "detail": "\n".join(parts), "note": l.note, "adjusted": bool(adj), "adjustments": adj}
+    adj = [
+        f"{a['item_name']}: {a['planned']:g} {a.get('unit', '')} -> {a['actual']:g} {a.get('unit', '')} ({t['planned']}: {a['planned']:g})"
+        for a in (ml.adjustments or [])
+    ]
+    if ml.free_text:
+        parts.append(ml.free_text)
+    return {
+        "date": d,
+        "meal": name,
+        "status": ml.status,
+        "status_label": t.get(ml.status, ml.status),
+        "detail": "\n".join(parts),
+        "note": ml.note,
+        "adjusted": bool(adj),
+        "adjustments": adj,
+    }
 
 
 # ------------------------------------------------------------------ Excel
@@ -107,17 +208,32 @@ def report_xlsx(data: dict, doctor_name: str = "") -> bytes:
     ws = wb.active
     ws.title = t["sheet_sum"]
     s = prog["summary"]
-    info = [(t["title"], "Nutriplan"), (t["patient"], p.full_name), (t["doctor"], doctor_name),
-            (t["period"], f"{data['a']} → {data['b']}")]
+    info = [
+        (t["title"], "Nutriplan"),
+        (t["patient"], p.full_name),
+        (t["doctor"], doctor_name),
+        (t["period"], f"{data['a']} → {data['b']}"),
+    ]
     pr = data["profile"]
     if pr:
-        info += [(t["birth"], pr.birth_date.isoformat() if pr.birth_date else ""), (t["height"], pr.height_cm),
-                 (t["goal"], pr.goal_weight_kg)]
-    info += [(t["required"], s["required"]), (t["n_done"], s["done"]), (t["n_off"], s["off_plan"]),
-             (t["n_skip"], s["skipped"]), (t["n_miss"], s["missing"]), (t["n_subs"], s["subs"]),
-             (t["n_adjusted"], s["adjusted"]),
-             (t["avg_adh"], s["avg_adherence"]), (t["w_first"], s["first_weight"]), (t["w_last"], s["last_weight"]),
-             (t["w_delta"], s["delta_weight"])]
+        info += [
+            (t["birth"], pr.birth_date.isoformat() if pr.birth_date else ""),
+            (t["height"], pr.height_cm),
+            (t["goal"], pr.goal_weight_kg),
+        ]
+    info += [
+        (t["required"], s["required"]),
+        (t["n_done"], s["done"]),
+        (t["n_off"], s["off_plan"]),
+        (t["n_skip"], s["skipped"]),
+        (t["n_miss"], s["missing"]),
+        (t["n_subs"], s["subs"]),
+        (t["n_adjusted"], s["adjusted"]),
+        (t["avg_adh"], s["avg_adherence"]),
+        (t["w_first"], s["first_weight"]),
+        (t["w_last"], s["last_weight"]),
+        (t["w_delta"], s["delta_weight"]),
+    ]
     for k, v in info:
         ws.append([k, v])
     for r in ws.iter_rows(min_col=1, max_col=1):
@@ -129,7 +245,9 @@ def report_xlsx(data: dict, doctor_name: str = "") -> bytes:
     header(w1, [t["date"], t["meal"], t["status"], t["detail"], t["adjusted"], t["note"]])
     amber = PatternFill("solid", fgColor="FFE8B0")
     for r in data["rows"]:
-        w1.append([r["date"], r["meal"], r["status_label"], r["detail"], "\n".join(r["adjustments"]), r["note"]])
+        w1.append(
+            [r["date"], r["meal"], r["status_label"], r["detail"], "\n".join(r["adjustments"]), r["note"]]
+        )
         if r["adjusted"]:
             for c in w1[w1.max_row]:
                 c.fill = amber
@@ -149,10 +267,34 @@ def report_xlsx(data: dict, doctor_name: str = "") -> bytes:
         w2.column_dimensions[get_column_letter(i)].width = w
 
     w3 = wb.create_sheet(t["sheet_days"])
-    header(w3, [t["date"], t["required"], t["n_done"], t["n_off"], t["n_skip"], t["n_miss"], t["subs"], t["n_adjusted"], t["adh"]])
+    header(
+        w3,
+        [
+            t["date"],
+            t["required"],
+            t["n_done"],
+            t["n_off"],
+            t["n_skip"],
+            t["n_miss"],
+            t["subs"],
+            t["n_adjusted"],
+            t["adh"],
+        ],
+    )
     for d in prog["days"]:
-        w3.append([date.fromisoformat(d["date"]), d["required"], d["done"], d["off_plan"], d["skipped"],
-                   d["missing"], d["subs"], d["adjusted"], d["adherence"]])
+        w3.append(
+            [
+                date.fromisoformat(d["date"]),
+                d["required"],
+                d["done"],
+                d["off_plan"],
+                d["skipped"],
+                d["missing"],
+                d["subs"],
+                d["adjusted"],
+                d["adherence"],
+            ]
+        )
     for row in w3.iter_rows(min_row=2):
         row[0].number_format = "dd/mm/yyyy"
     for i in range(1, 10):
@@ -167,13 +309,27 @@ def report_pdf(data: dict, doctor_name: str = "") -> bytes:
     t, p, prog = data["t"], data["patient"], data["progress"]
     buf = io.BytesIO()
     pw, _ = A4
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm,
-                            bottomMargin=18 * mm, title=t["title"], author="Nutriplan")
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=15 * mm,
+        rightMargin=15 * mm,
+        topMargin=15 * mm,
+        bottomMargin=18 * mm,
+        title=t["title"],
+        author="Nutriplan",
+    )
     W = pw - 30 * mm
     ss = getSampleStyleSheet()
     h1 = ParagraphStyle("h1", parent=ss["Title"], fontName="Helvetica-Bold", fontSize=18, alignment=0)
-    h2 = ParagraphStyle("h2", parent=ss["Heading2"], fontName="Helvetica-Bold", fontSize=12, spaceBefore=12,
-                        textColor=colors.HexColor("#2F7D5B"))
+    h2 = ParagraphStyle(
+        "h2",
+        parent=ss["Heading2"],
+        fontName="Helvetica-Bold",
+        fontSize=12,
+        spaceBefore=12,
+        textColor=colors.HexColor("#2F7D5B"),
+    )
     sm = ParagraphStyle("sm", parent=ss["BodyText"], fontName="Helvetica", fontSize=8.5, leading=11)
     green = colors.HexColor("#2F7D5B")
     el = [Paragraph(escape(t["title"]), h1)]
@@ -189,24 +345,45 @@ def report_pdf(data: dict, doctor_name: str = "") -> bytes:
         meta.append([t["goal"], f"{pr.goal_weight_kg:g}"])
     meta.append([t["generated"], f"{today():%d/%m/%Y}"])
     mt = Table(meta, colWidths=[40 * mm, W - 40 * mm])
-    mt.setStyle(TableStyle([("FONT", (0, 0), (0, -1), "Helvetica-Bold", 9), ("FONT", (1, 0), (1, -1), "Helvetica", 9),
-                            ("BOTTOMPADDING", (0, 0), (-1, -1), 2), ("TOPPADDING", (0, 0), (-1, -1), 2)]))
+    mt.setStyle(
+        TableStyle(
+            [
+                ("FONT", (0, 0), (0, -1), "Helvetica-Bold", 9),
+                ("FONT", (1, 0), (1, -1), "Helvetica", 9),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                ("TOPPADDING", (0, 0), (-1, -1), 2),
+            ]
+        )
+    )
     el += [mt, Paragraph(t["summary"], h2)]
     s = prog["summary"]
-    fmt = lambda v: "-" if v is None else (f"{v:g}" if isinstance(v, (int, float)) else str(v))
-    rows = [[t["required"], fmt(s["required"]), t["avg_adh"], fmt(s["avg_adherence"])],
-            [t["n_done"], fmt(s["done"]), t["w_first"], fmt(s["first_weight"])],
-            [t["n_off"], fmt(s["off_plan"]), t["w_last"], fmt(s["last_weight"])],
-            [t["n_skip"], fmt(s["skipped"]), t["w_delta"], fmt(s["delta_weight"])],
-            [t["n_miss"], fmt(s["missing"]), t["n_subs"], fmt(s["subs"])],
-            [t["n_adjusted"], fmt(s["adjusted"]), "", ""]]
+
+    def fmt(v):
+        return "-" if v is None else (f"{v:g}" if isinstance(v, (int, float)) else str(v))
+
+    rows = [
+        [t["required"], fmt(s["required"]), t["avg_adh"], fmt(s["avg_adherence"])],
+        [t["n_done"], fmt(s["done"]), t["w_first"], fmt(s["first_weight"])],
+        [t["n_off"], fmt(s["off_plan"]), t["w_last"], fmt(s["last_weight"])],
+        [t["n_skip"], fmt(s["skipped"]), t["w_delta"], fmt(s["delta_weight"])],
+        [t["n_miss"], fmt(s["missing"]), t["n_subs"], fmt(s["subs"])],
+        [t["n_adjusted"], fmt(s["adjusted"]), "", ""],
+    ]
     st = Table(rows, colWidths=[W * 0.32, W * 0.18, W * 0.32, W * 0.18])
-    st.setStyle(TableStyle([("FONT", (0, 0), (-1, -1), "Helvetica", 9), ("FONT", (1, 0), (1, -1), "Helvetica-Bold", 9),
-                            ("FONT", (3, 0), (3, -1), "Helvetica-Bold", 9), ("GRID", (0, 0), (-1, -1), 0.4, colors.lightgrey),
-                            ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#F1F6F3")),
-                            ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#F1F6F3"))]))
+    st.setStyle(
+        TableStyle(
+            [
+                ("FONT", (0, 0), (-1, -1), "Helvetica", 9),
+                ("FONT", (1, 0), (1, -1), "Helvetica-Bold", 9),
+                ("FONT", (3, 0), (3, -1), "Helvetica-Bold", 9),
+                ("GRID", (0, 0), (-1, -1), 0.4, colors.lightgrey),
+                ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#F1F6F3")),
+                ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#F1F6F3")),
+            ]
+        )
+    )
     el.append(st)
-    # grafico peso
+    # weight chart
     ws_ = prog["weights"]
     if len(ws_) >= 2:
         el.append(Paragraph(t["weights"], h2))
@@ -227,30 +404,57 @@ def report_pdf(data: dict, doctor_name: str = "") -> bytes:
         lp.xValueAxis.labelTextFormat = lambda v, d0=d0: f"{d0 + timedelta(days=int(v)):%d/%m}"
         dr.add(lp)
         el.append(dr)
-        wt = Table([[t["date"], t["kg"], t["note"]]] + [[f"{date.fromisoformat(w['date']):%d/%m/%Y}", f"{w['kg']:g}",
-                                                         w["note"]] for w in ws_],
-                   colWidths=[30 * mm, 25 * mm, W - 55 * mm], repeatRows=1)
-        wt.setStyle(TableStyle([("FONT", (0, 0), (-1, 0), "Helvetica-Bold", 8.5), ("FONT", (0, 1), (-1, -1), "Helvetica", 8.5),
-                                ("BACKGROUND", (0, 0), (-1, 0), green), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                                ("GRID", (0, 0), (-1, -1), 0.3, colors.lightgrey)]))
+        wt = Table(
+            [[t["date"], t["kg"], t["note"]]]
+            + [[f"{date.fromisoformat(w['date']):%d/%m/%Y}", f"{w['kg']:g}", w["note"]] for w in ws_],
+            colWidths=[30 * mm, 25 * mm, W - 55 * mm],
+            repeatRows=1,
+        )
+        wt.setStyle(
+            TableStyle(
+                [
+                    ("FONT", (0, 0), (-1, 0), "Helvetica-Bold", 8.5),
+                    ("FONT", (0, 1), (-1, -1), "Helvetica", 8.5),
+                    ("BACKGROUND", (0, 0), (-1, 0), green),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("GRID", (0, 0), (-1, -1), 0.3, colors.lightgrey),
+                ]
+            )
+        )
         el.append(wt)
     elif ws_:
         el += [Paragraph(t["weights"], h2), Paragraph(f"{ws_[0]['date']}: {ws_[0]['kg']:g} kg", sm)]
-    # diario
+    # diary
     el.append(Paragraph(t["meals"], h2))
-    col = {"done": colors.HexColor("#1B7F4B"), "off_plan": colors.HexColor("#B45309"),
-           "skipped": colors.HexColor("#6B7280"), "missing": colors.HexColor("#B91C1C")}
+    col = {
+        "done": colors.HexColor("#1B7F4B"),
+        "off_plan": colors.HexColor("#B45309"),
+        "skipped": colors.HexColor("#6B7280"),
+        "missing": colors.HexColor("#B91C1C"),
+    }
     body = [[t["date"], t["meal"], t["status"], t["detail"]]]
-    styles = [("FONT", (0, 0), (-1, 0), "Helvetica-Bold", 8.5), ("BACKGROUND", (0, 0), (-1, 0), green),
-              ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("GRID", (0, 0), (-1, -1), 0.3, colors.lightgrey),
-              ("VALIGN", (0, 0), (-1, -1), "TOP")]
+    styles = [
+        ("FONT", (0, 0), (-1, 0), "Helvetica-Bold", 8.5),
+        ("BACKGROUND", (0, 0), (-1, 0), green),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("GRID", (0, 0), (-1, -1), 0.3, colors.lightgrey),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+    ]
     for i, r in enumerate(data["rows"], 1):
         det = escape(r["detail"]).replace("\n", "<br/>")
         if r["adjusted"]:
-            det += '<br/><font color="#B45309"><b>' + escape(t["adjusted"]) + ":</b> " + "<br/>".join(escape(a) for a in r["adjustments"]) + "</font>"
+            det += (
+                '<br/><font color="#B45309"><b>'
+                + escape(t["adjusted"])
+                + ":</b> "
+                + "<br/>".join(escape(a) for a in r["adjustments"])
+                + "</font>"
+            )
         if r["note"]:
-            det += f'<br/><i>{escape(r["note"])}</i>'
-        body.append([f"{r['date']:%d/%m/%Y}", Paragraph(escape(r["meal"]), sm), r["status_label"], Paragraph(det, sm)])
+            det += f"<br/><i>{escape(r['note'])}</i>"
+        body.append(
+            [f"{r['date']:%d/%m/%Y}", Paragraph(escape(r["meal"]), sm), r["status_label"], Paragraph(det, sm)]
+        )
         styles.append(("TEXTCOLOR", (2, i), (2, i), col.get(r["status"], colors.black)))
         if r["adjusted"]:
             styles.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor("#FFF3DC")))

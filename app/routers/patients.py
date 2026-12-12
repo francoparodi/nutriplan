@@ -1,26 +1,40 @@
 import re
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select, delete, func
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .. import config
 from ..db import get_db
-from ..deps import (active_user, audit, doctor_user, patient_access, profile_of, today, parse_uuid)
-from ..models import (Diet, MealLog, PatientDocument, PatientProfile, User, UserSession, Visit, Weight)
+from ..deps import active_user, audit, doctor_user, parse_uuid, patient_access, profile_of, today
+from ..models import Diet, MealLog, PatientDocument, PatientProfile, User, UserSession, Visit, Weight
 from ..security import CONTACT_FIELDS, clean_contact, hash_password, image_mime, one_shot_password
 from ..services import day as daysvc
 from .auth import USERNAME_RE
 
 router = APIRouter(prefix="/api/patients", tags=["patients"])
 
-PROFILE_FIELDS = ["birth_date", "sex", "height_cm", "goal_weight_kg", "address", "tax_code",
-                  "occupation", "activity_level", "allergies", "intolerances", "pathologies",
-                  "medications", "family_history", "notes", "custom"]
+PROFILE_FIELDS = [
+    "birth_date",
+    "sex",
+    "height_cm",
+    "goal_weight_kg",
+    "address",
+    "tax_code",
+    "occupation",
+    "activity_level",
+    "allergies",
+    "intolerances",
+    "pathologies",
+    "medications",
+    "family_history",
+    "notes",
+    "custom",
+]
 
 
 class CustomField(BaseModel):
@@ -61,10 +75,17 @@ class PatientIn(ProfileIn):
 
 def patient_dict(db: Session, p: User, full: bool = True) -> dict:
     pr = profile_of(db, p)
-    d = {"id": str(p.id), "username": p.username, "full_name": p.full_name, "email": p.email,
-         "active": p.active, "has_photo": bool(pr.photo_mime), "must_change_password": p.must_change_password,
-         "created_at": p.created_at.isoformat() if p.created_at else None,
-         "last_login_at": p.last_login_at.isoformat() if p.last_login_at else None}
+    d = {
+        "id": str(p.id),
+        "username": p.username,
+        "full_name": p.full_name,
+        "email": p.email,
+        "active": p.active,
+        "has_photo": bool(pr.photo_mime),
+        "must_change_password": p.must_change_password,
+        "created_at": p.created_at.isoformat() if p.created_at else None,
+        "last_login_at": p.last_login_at.isoformat() if p.last_login_at else None,
+    }
     for f in PROFILE_FIELDS:
         v = getattr(pr, f)
         d[f] = v.isoformat() if isinstance(v, date) else v
@@ -78,7 +99,7 @@ def _apply_contacts(u: User, data: PatientIn):
         try:
             setattr(u, f, clean_contact(f, getattr(data, f)))
         except ValueError:
-            raise HTTPException(400, "invalid_contact")
+            raise HTTPException(400, "invalid_contact") from None
 
 
 def _apply_profile(pr: PatientProfile, data: ProfileIn):
@@ -89,37 +110,49 @@ def _apply_profile(pr: PatientProfile, data: ProfileIn):
         setattr(pr, f, v)
 
 
-# ------------------------------------------------------------------ elenco / creazione (medico)
+# ------------------------------------------------------------------ list / create (doctor)
 @router.get("")
 def list_patients(user: User = Depends(doctor_user), db: Session = Depends(get_db)):
     t = today()
     out = []
-    for p in db.scalars(select(User).where(User.role == "patient", User.doctor_id == user.id)
-                        .order_by(User.full_name)):
+    for p in db.scalars(
+        select(User).where(User.role == "patient", User.doctor_id == user.id).order_by(User.full_name)
+    ):
         prog = daysvc.progress(db, p, t - timedelta(days=6), t)
-        lastw = db.scalar(select(Weight).where(Weight.patient_id == p.id).order_by(Weight.date.desc()).limit(1))
+        lastw = db.scalar(
+            select(Weight).where(Weight.patient_id == p.id).order_by(Weight.date.desc()).limit(1)
+        )
         miss = daysvc.missing_days(db, p, t - timedelta(days=1), window_days=30)
         diet = daysvc.effective_diet(db, p.id, t)
-        out.append({"id": str(p.id), "username": p.username, "full_name": p.full_name, "active": p.active,
-                    "has_photo": bool(profile_of(db, p).photo_mime),
-                    "allergies": profile_of(db, p).allergies, "intolerances": profile_of(db, p).intolerances,
-                    "pathologies": profile_of(db, p).pathologies,
-                    "must_change_password": p.must_change_password,
-                    "last_login_at": p.last_login_at.isoformat() if p.last_login_at else None,
-                    "diet": diet.name if diet else None,
-                    "last_weight": float(lastw.kg) if lastw else None,
-                    "last_weight_date": lastw.date.isoformat() if lastw else None,
-                    "adherence_7d": prog["summary"]["avg_adherence"],
-                    "off_plan_7d": prog["summary"]["off_plan"],
-                    "missing_days": len(miss)})
+        out.append(
+            {
+                "id": str(p.id),
+                "username": p.username,
+                "full_name": p.full_name,
+                "active": p.active,
+                "has_photo": bool(profile_of(db, p).photo_mime),
+                "allergies": profile_of(db, p).allergies,
+                "intolerances": profile_of(db, p).intolerances,
+                "pathologies": profile_of(db, p).pathologies,
+                "must_change_password": p.must_change_password,
+                "last_login_at": p.last_login_at.isoformat() if p.last_login_at else None,
+                "diet": diet.name if diet else None,
+                "last_weight": float(lastw.kg) if lastw else None,
+                "last_weight_date": lastw.date.isoformat() if lastw else None,
+                "adherence_7d": prog["summary"]["avg_adherence"],
+                "off_plan_7d": prog["summary"]["off_plan"],
+                "missing_days": len(miss),
+            }
+        )
     return out
 
 
 @router.post("")
-def create_patient(body: PatientIn, request: Request, user: User = Depends(doctor_user),
-                   db: Session = Depends(get_db)):
+def create_patient(
+    body: PatientIn, request: Request, user: User = Depends(doctor_user), db: Session = Depends(get_db)
+):
     uname = (body.username or "").strip().lower()
-    if not uname:  # username derivato dal nome
+    if not uname:  # username derived from the name
         base = re.sub(r"[^a-z0-9]+", ".", body.full_name.lower()).strip(".")[:24] or "paziente"
         uname, n = base, 1
         while db.scalar(select(User.id).where(User.username == uname)):
@@ -130,8 +163,16 @@ def create_patient(body: PatientIn, request: Request, user: User = Depends(docto
     if db.scalar(select(User.id).where(User.username == uname)):
         raise HTTPException(409, "username_taken")
     temp = body.password or one_shot_password()
-    p = User(username=uname, password_hash=hash_password(temp), role="patient", full_name=body.full_name.strip(),
-             email=body.email.strip(), doctor_id=user.id, must_change_password=True, lang=user.lang)
+    p = User(
+        username=uname,
+        password_hash=hash_password(temp),
+        role="patient",
+        full_name=body.full_name.strip(),
+        email=body.email.strip(),
+        doctor_id=user.id,
+        must_change_password=True,
+        lang=user.lang,
+    )
     db.add(p)
     db.flush()
     pr = PatientProfile(patient_id=p.id, doctor_id=user.id, custom=[])
@@ -142,19 +183,24 @@ def create_patient(body: PatientIn, request: Request, user: User = Depends(docto
     return {**patient_dict(db, p), "temporary_password": temp}
 
 
-# ------------------------------------------------------------------ scheda
+# ------------------------------------------------------------------ patient record
 @router.get("/{pid}")
 def get_patient(pid: str, user: User = Depends(active_user), db: Session = Depends(get_db)):
     p = patient_access(db, user, pid)
     d = patient_dict(db, p)
-    if user.role == "patient":  # il paziente non vede le note riservate del medico
+    if user.role == "patient":  # the patient does not see the doctor's private notes
         d["notes"] = ""
     return d
 
 
 @router.put("/{pid}")
-def update_patient(pid: str, body: PatientIn, request: Request, user: User = Depends(doctor_user),
-                   db: Session = Depends(get_db)):
+def update_patient(
+    pid: str,
+    body: PatientIn,
+    request: Request,
+    user: User = Depends(doctor_user),
+    db: Session = Depends(get_db),
+):
     p = patient_access(db, user, pid, doctor_only=True)
     p.full_name, p.email = body.full_name.strip(), body.email.strip()
     _apply_contacts(p, body)
@@ -170,21 +216,32 @@ class HealthIn(BaseModel):
 
 
 @router.put("/{pid}/health")
-def report_health(pid: str, body: HealthIn, request: Request, user: User = Depends(active_user),
-                  db: Session = Depends(get_db)):
+def report_health(
+    pid: str,
+    body: HealthIn,
+    request: Request,
+    user: User = Depends(active_user),
+    db: Session = Depends(get_db),
+):
     """The patient reports their own allergies / intolerances / conditions (the doctor is warned when
     preparing the diet). Doctors edit the same fields from the full patient record."""
     if user.role != "patient":
         raise HTTPException(403, "forbidden")
     p = patient_access(db, user, pid)
     pr = profile_of(db, p)
-    pr.allergies, pr.intolerances, pr.pathologies = body.allergies.strip(), body.intolerances.strip(), body.pathologies.strip()
+    pr.allergies, pr.intolerances, pr.pathologies = (
+        body.allergies.strip(),
+        body.intolerances.strip(),
+        body.pathologies.strip(),
+    )
     audit(db, user, "health_report", "patient", p.username, request)
     return {"allergies": pr.allergies, "intolerances": pr.intolerances, "pathologies": pr.pathologies}
 
 
 @router.delete("/{pid}")
-def delete_patient(pid: str, request: Request, user: User = Depends(doctor_user), db: Session = Depends(get_db)):
+def delete_patient(
+    pid: str, request: Request, user: User = Depends(doctor_user), db: Session = Depends(get_db)
+):
     p = patient_access(db, user, pid, doctor_only=True)
     name = p.username
     db.delete(p)
@@ -193,7 +250,9 @@ def delete_patient(pid: str, request: Request, user: User = Depends(doctor_user)
 
 
 @router.post("/{pid}/reset-password")
-def reset_password(pid: str, request: Request, user: User = Depends(doctor_user), db: Session = Depends(get_db)):
+def reset_password(
+    pid: str, request: Request, user: User = Depends(doctor_user), db: Session = Depends(get_db)
+):
     p = patient_access(db, user, pid, doctor_only=True)
     temp = one_shot_password()
     p.password_hash = hash_password(temp)
@@ -208,31 +267,49 @@ class ActiveIn(BaseModel):
 
 
 @router.post("/{pid}/active")
-def set_active(pid: str, body: ActiveIn, request: Request, user: User = Depends(doctor_user),
-               db: Session = Depends(get_db)):
+def set_active(
+    pid: str,
+    body: ActiveIn,
+    request: Request,
+    user: User = Depends(doctor_user),
+    db: Session = Depends(get_db),
+):
     p = patient_access(db, user, pid, doctor_only=True)
     p.active = body.active
     if not body.active:
         db.execute(delete(UserSession).where(UserSession.user_id == p.id))
-    audit(db, user, "patient_activate" if body.active else "patient_deactivate", "patient", p.username, request)
+    audit(
+        db, user, "patient_activate" if body.active else "patient_deactivate", "patient", p.username, request
+    )
     return {"active": p.active}
 
 
-# ------------------------------------------------------------------ diete assegnate
+# ------------------------------------------------------------------ assigned diets
 @router.get("/{pid}/diets")
 def patient_diets(pid: str, user: User = Depends(active_user), db: Session = Depends(get_db)):
     p = patient_access(db, user, pid)
-    ds = db.scalars(select(Diet).where(Diet.patient_id == p.id)
-                    .order_by(Diet.start_date.desc().nullslast(), Diet.created_at.desc()))
+    ds = db.scalars(
+        select(Diet)
+        .where(Diet.patient_id == p.id)
+        .order_by(Diet.start_date.desc().nullslast(), Diet.created_at.desc())
+    )
     t = today()
-    return [{"id": str(d.id), "name": d.name, "status": d.status,
-             "start_date": d.start_date.isoformat() if d.start_date else None,
-             "end_date": d.end_date.isoformat() if d.end_date else None,
-             "current": d.status == "active" and (d.start_date is None or d.start_date <= t)
-             and (d.end_date is None or d.end_date >= t)} for d in ds]
+    return [
+        {
+            "id": str(d.id),
+            "name": d.name,
+            "status": d.status,
+            "start_date": d.start_date.isoformat() if d.start_date else None,
+            "end_date": d.end_date.isoformat() if d.end_date else None,
+            "current": d.status == "active"
+            and (d.start_date is None or d.start_date <= t)
+            and (d.end_date is None or d.end_date >= t),
+        }
+        for d in ds
+    ]
 
 
-# ------------------------------------------------------------------ diario
+# ------------------------------------------------------------------ diary
 @router.get("/{pid}/day/{d}")
 def get_day(pid: str, d: date, user: User = Depends(active_user), db: Session = Depends(get_db)):
     p = patient_access(db, user, pid)
@@ -265,8 +342,15 @@ class LogIn(BaseModel):
 
 
 @router.put("/{pid}/day/{d}/meals/{meal_id}")
-def put_log(pid: str, d: date, meal_id: str, body: LogIn, request: Request,
-            user: User = Depends(active_user), db: Session = Depends(get_db)):
+def put_log(
+    pid: str,
+    d: date,
+    meal_id: str,
+    body: LogIn,
+    request: Request,
+    user: User = Depends(active_user),
+    db: Session = Depends(get_db),
+):
     if user.role != "patient":
         raise HTTPException(403, "forbidden")
     p = patient_access(db, user, pid)
@@ -286,7 +370,9 @@ def put_log(pid: str, d: date, meal_id: str, body: LogIn, request: Request,
             it = items.get(e.item_id)
             if not it:
                 raise HTTPException(400, "invalid_item")
-            extras.append({"item_id": it["id"], "name": it["name"], "qty_text": it["display"], "count": e.count})
+            extras.append(
+                {"item_id": it["id"], "name": it["name"], "qty_text": it["display"], "count": e.count}
+            )
         if not extras and not free:
             raise HTTPException(400, "nothing_selected")
     elif body.status == "done":
@@ -314,8 +400,16 @@ def put_log(pid: str, d: date, meal_id: str, body: LogIn, request: Request,
             sub = next((x for x in it["substitutes"] if x["id"] == s.member_id), None) if it else None
             if not sub:
                 raise HTTPException(400, "invalid_substitution")
-            subs.append({"item_id": it["id"], "item_name": it["name"], "item_qty": it["display"],
-                         "member_id": sub["id"], "name": sub["name"], "qty_text": sub["qty_text"]})
+            subs.append(
+                {
+                    "item_id": it["id"],
+                    "item_name": it["name"],
+                    "item_qty": it["display"],
+                    "member_id": sub["id"],
+                    "name": sub["name"],
+                    "qty_text": sub["qty_text"],
+                }
+            )
         substituted = {x["item_id"] for x in subs}
         for qn in body.quantities:
             it = pool.get(qn.item_id)
@@ -325,10 +419,20 @@ def put_log(pid: str, d: date, meal_id: str, body: LogIn, request: Request,
                 continue
             if qn.qty > it["qty"] * 10:
                 raise HTTPException(400, "invalid_quantity")
-            adjustments.append({"item_id": it["id"], "item_name": it["name"], "unit": it["unit"],
-                                "planned": it["qty"], "actual": qn.qty})
-    lg = db.scalar(select(MealLog).where(MealLog.patient_id == p.id, MealLog.date == d,
-                                         MealLog.meal_id == uuid.UUID(meal_id)))
+            adjustments.append(
+                {
+                    "item_id": it["id"],
+                    "item_name": it["name"],
+                    "unit": it["unit"],
+                    "planned": it["qty"],
+                    "actual": qn.qty,
+                }
+            )
+    lg = db.scalar(
+        select(MealLog).where(
+            MealLog.patient_id == p.id, MealLog.date == d, MealLog.meal_id == uuid.UUID(meal_id)
+        )
+    )
     if not lg:
         lg = MealLog(patient_id=p.id, doctor_id=p.doctor_id, date=d, meal_id=uuid.UUID(meal_id))
         db.add(lg)
@@ -337,19 +441,28 @@ def put_log(pid: str, d: date, meal_id: str, body: LogIn, request: Request,
     lg.status, lg.option_id, lg.option_label = body.status, uuid.UUID(opt_id) if opt_id else None, label
     lg.substitutions, lg.extras, lg.free_text, lg.note = subs, extras, free, body.note.strip()
     lg.adjustments = adjustments
-    lg.updated_at = datetime.now(timezone.utc)
+    lg.updated_at = datetime.now(UTC)
     audit(db, user, "log_meal", "meal_log", f"{d} {meal['name']} [{body.status}]", request)
     return daysvc.build_day(db, p, d)
 
 
 @router.delete("/{pid}/day/{d}/meals/{meal_id}")
-def delete_log(pid: str, d: date, meal_id: str, request: Request, user: User = Depends(active_user),
-               db: Session = Depends(get_db)):
+def delete_log(
+    pid: str,
+    d: date,
+    meal_id: str,
+    request: Request,
+    user: User = Depends(active_user),
+    db: Session = Depends(get_db),
+):
     if user.role != "patient":
         raise HTTPException(403, "forbidden")
     p = patient_access(db, user, pid)
-    db.execute(delete(MealLog).where(MealLog.patient_id == p.id, MealLog.date == d,
-                                     MealLog.meal_id == parse_uuid(meal_id)))
+    db.execute(
+        delete(MealLog).where(
+            MealLog.patient_id == p.id, MealLog.date == d, MealLog.meal_id == parse_uuid(meal_id)
+        )
+    )
     audit(db, user, "unlog_meal", "meal_log", f"{d}", request)
     return daysvc.build_day(db, p, d)
 
@@ -362,8 +475,13 @@ def warnings(pid: str, user: User = Depends(active_user), db: Session = Depends(
 
 
 @router.get("/{pid}/progress")
-def get_progress(pid: str, date_from: date | None = None, date_to: date | None = None,
-                 user: User = Depends(active_user), db: Session = Depends(get_db)):
+def get_progress(
+    pid: str,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    user: User = Depends(active_user),
+    db: Session = Depends(get_db),
+):
     p = patient_access(db, user, pid)
     b = date_to or today()
     a = date_from or (b - timedelta(days=89))
@@ -376,7 +494,7 @@ def get_progress(pid: str, date_from: date | None = None, date_to: date | None =
     return out
 
 
-# ------------------------------------------------------------------ peso
+# ------------------------------------------------------------------ weight
 class WeightIn(BaseModel):
     kg: float = Field(ge=20, le=400)
     note: str = Field(default="", max_length=255)
@@ -385,13 +503,21 @@ class WeightIn(BaseModel):
 @router.get("/{pid}/weights")
 def list_weights(pid: str, user: User = Depends(active_user), db: Session = Depends(get_db)):
     p = patient_access(db, user, pid)
-    return [{"date": w.date.isoformat(), "kg": float(w.kg), "note": w.note} for w in db.scalars(
-        select(Weight).where(Weight.patient_id == p.id).order_by(Weight.date))]
+    return [
+        {"date": w.date.isoformat(), "kg": float(w.kg), "note": w.note}
+        for w in db.scalars(select(Weight).where(Weight.patient_id == p.id).order_by(Weight.date))
+    ]
 
 
 @router.put("/{pid}/weights/{d}")
-def put_weight(pid: str, d: date, body: WeightIn, request: Request, user: User = Depends(active_user),
-               db: Session = Depends(get_db)):
+def put_weight(
+    pid: str,
+    d: date,
+    body: WeightIn,
+    request: Request,
+    user: User = Depends(active_user),
+    db: Session = Depends(get_db),
+):
     p = patient_access(db, user, pid)
     if d > today() + timedelta(days=1):
         raise HTTPException(400, "future_date")
@@ -405,41 +531,62 @@ def put_weight(pid: str, d: date, body: WeightIn, request: Request, user: User =
 
 
 @router.delete("/{pid}/weights/{d}")
-def delete_weight(pid: str, d: date, request: Request, user: User = Depends(active_user),
-                  db: Session = Depends(get_db)):
+def delete_weight(
+    pid: str, d: date, request: Request, user: User = Depends(active_user), db: Session = Depends(get_db)
+):
     p = patient_access(db, user, pid)
     db.execute(delete(Weight).where(Weight.patient_id == p.id, Weight.date == d))
     audit(db, user, "weight_delete", "weight", f"{d}", request)
     return {"ok": True}
 
 
-# ------------------------------------------------------------------ documenti
+# ------------------------------------------------------------------ documents
 SAFE_INLINE = {"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"}
 
 
 def _doc_dict(x: PatientDocument) -> dict:
-    return {"id": str(x.id), "kind": x.kind, "title": x.title, "filename": x.filename, "mime": x.mime,
-            "size": x.size, "notes": x.notes, "visible_to_patient": x.visible_to_patient,
-            "uploaded_by": x.uploaded_by,
-            "visit_id": str(x.visit_id) if x.visit_id else None,
-            "created_at": x.created_at.isoformat()}
+    return {
+        "id": str(x.id),
+        "kind": x.kind,
+        "title": x.title,
+        "filename": x.filename,
+        "mime": x.mime,
+        "size": x.size,
+        "notes": x.notes,
+        "visible_to_patient": x.visible_to_patient,
+        "uploaded_by": x.uploaded_by,
+        "visit_id": str(x.visit_id) if x.visit_id else None,
+        "created_at": x.created_at.isoformat(),
+    }
 
 
 @router.get("/{pid}/documents")
 def list_documents(pid: str, user: User = Depends(active_user), db: Session = Depends(get_db)):
     p = patient_access(db, user, pid)
-    q = select(PatientDocument).where(PatientDocument.patient_id == p.id).order_by(PatientDocument.created_at.desc())
+    q = (
+        select(PatientDocument)
+        .where(PatientDocument.patient_id == p.id)
+        .order_by(PatientDocument.created_at.desc())
+    )
     if user.role == "patient":
         q = q.where(PatientDocument.visible_to_patient.is_(True) | (PatientDocument.uploaded_by == "patient"))
     return [_doc_dict(x) for x in db.scalars(q)]
 
 
 @router.post("/{pid}/documents")
-def upload_document(pid: str, request: Request, file: UploadFile = File(...),
-                          kind: str = Form("document"), title: str = Form(""), notes: str = Form(""),
-                          visible_to_patient: bool = Form(False), visit_id: str = Form(""),
-                          user: User = Depends(active_user), db: Session = Depends(get_db)):
-    """Il medico carica per il paziente; il paziente puo' caricare i propri documenti (visibili al medico)."""
+def upload_document(
+    pid: str,
+    request: Request,
+    file: UploadFile = File(...),
+    kind: str = Form("document"),
+    title: str = Form(""),
+    notes: str = Form(""),
+    visible_to_patient: bool = Form(False),
+    visit_id: str = Form(""),
+    user: User = Depends(active_user),
+    db: Session = Depends(get_db),
+):
+    """The doctor uploads for the patient; patients can upload their own documents (visible to the doctor)."""
     p = patient_access(db, user, pid)
     by_patient = user.role == "patient"
     vid = None
@@ -447,7 +594,7 @@ def upload_document(pid: str, request: Request, file: UploadFile = File(...),
         v = db.get(Visit, parse_uuid(visit_id))
         if not v or v.patient_id != p.id:
             raise HTTPException(400, "invalid_visit")
-        vid, visible_to_patient = v.id, True  # gli allegati di una visita sono visibili al paziente
+        vid, visible_to_patient = v.id, True  # visit attachments are visible to the patient
     if by_patient:
         visible_to_patient, kind = True, (kind if kind in ("document", "photo") else "document")
     data = file.file.read(config.MAX_UPLOAD_MB * 1024 * 1024 + 1)
@@ -458,10 +605,20 @@ def upload_document(pid: str, request: Request, file: UploadFile = File(...),
     if kind not in ("document", "photo", "recipe"):
         kind = "document"
     fname = re.sub(r"[^\w.\- ]", "_", (file.filename or "file"))[:200]
-    doc = PatientDocument(patient_id=p.id, doctor_id=p.doctor_id, kind=kind,
-                          uploaded_by="patient" if by_patient else "doctor", visit_id=vid, title=(title or fname)[:200],
-                          filename=fname, mime=(file.content_type or "application/octet-stream")[:120],
-                          size=len(data), notes=notes, visible_to_patient=visible_to_patient, data=data)
+    doc = PatientDocument(
+        patient_id=p.id,
+        doctor_id=p.doctor_id,
+        kind=kind,
+        uploaded_by="patient" if by_patient else "doctor",
+        visit_id=vid,
+        title=(title or fname)[:200],
+        filename=fname,
+        mime=(file.content_type or "application/octet-stream")[:120],
+        size=len(data),
+        notes=notes,
+        visible_to_patient=visible_to_patient,
+        data=data,
+    )
     db.add(doc)
     db.flush()
     audit(db, user, "document_upload", "document", f"{p.username}: {fname}", request)
@@ -469,18 +626,34 @@ def upload_document(pid: str, request: Request, file: UploadFile = File(...),
 
 
 @router.get("/{pid}/documents/{doc_id}/download")
-def download_document(pid: str, doc_id: str, inline: bool = False, user: User = Depends(active_user),
-                      db: Session = Depends(get_db)):
+def download_document(
+    pid: str,
+    doc_id: str,
+    inline: bool = False,
+    user: User = Depends(active_user),
+    db: Session = Depends(get_db),
+):
     p = patient_access(db, user, pid)
     x = db.get(PatientDocument, parse_uuid(doc_id))
-    if not x or x.patient_id != p.id or (user.role == "patient" and not (x.visible_to_patient or x.uploaded_by == "patient")):
+    if (
+        not x
+        or x.patient_id != p.id
+        or (user.role == "patient" and not (x.visible_to_patient or x.uploaded_by == "patient"))
+    ):
         raise HTTPException(404, "not_found")
     safe = x.mime in SAFE_INLINE
     disp = "inline" if (inline and safe) else "attachment"
     from urllib.parse import quote
-    return Response(bytes(x.data), media_type=x.mime if safe else "application/octet-stream", headers={
-        "Content-Disposition": f"{disp}; filename*=UTF-8''{quote(x.filename)}",
-        "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"})
+
+    return Response(
+        bytes(x.data),
+        media_type=x.mime if safe else "application/octet-stream",
+        headers={
+            "Content-Disposition": f"{disp}; filename*=UTF-8''{quote(x.filename)}",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox",
+        },
+    )
 
 
 class DocUpd(BaseModel):
@@ -491,8 +664,9 @@ class DocUpd(BaseModel):
 
 
 @router.patch("/{pid}/documents/{doc_id}")
-def update_document(pid: str, doc_id: str, body: DocUpd, user: User = Depends(doctor_user),
-                    db: Session = Depends(get_db)):
+def update_document(
+    pid: str, doc_id: str, body: DocUpd, user: User = Depends(doctor_user), db: Session = Depends(get_db)
+):
     p = patient_access(db, user, pid, doctor_only=True)
     x = db.get(PatientDocument, parse_uuid(doc_id))
     if not x or x.patient_id != p.id:
@@ -504,8 +678,9 @@ def update_document(pid: str, doc_id: str, body: DocUpd, user: User = Depends(do
 
 
 @router.delete("/{pid}/documents/{doc_id}")
-def delete_document(pid: str, doc_id: str, request: Request, user: User = Depends(active_user),
-                    db: Session = Depends(get_db)):
+def delete_document(
+    pid: str, doc_id: str, request: Request, user: User = Depends(active_user), db: Session = Depends(get_db)
+):
     p = patient_access(db, user, pid)
     x = db.get(PatientDocument, parse_uuid(doc_id))
     if not x or x.patient_id != p.id:
@@ -517,14 +692,19 @@ def delete_document(pid: str, doc_id: str, request: Request, user: User = Depend
     return {"ok": True}
 
 
-# ------------------------------------------------------------------ foto profilo
+# ------------------------------------------------------------------ profile photo
 IMG_MAGIC = [(b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"), (b"RIFF", "image/webp")]
 MAX_PHOTO = 3 * 1024 * 1024
 
 
 @router.put("/{pid}/photo")
-def put_photo(pid: str, request: Request, file: UploadFile = File(...), user: User = Depends(active_user),
-              db: Session = Depends(get_db)):
+def put_photo(
+    pid: str,
+    request: Request,
+    file: UploadFile = File(...),
+    user: User = Depends(active_user),
+    db: Session = Depends(get_db),
+):
     p = patient_access(db, user, pid)
     data = file.file.read(MAX_PHOTO + 1)
     if len(data) > MAX_PHOTO:
@@ -544,13 +724,21 @@ def get_photo(pid: str, user: User = Depends(active_user), db: Session = Depends
     pr = profile_of(db, p)
     if not pr.photo_mime or not pr.photo:
         raise HTTPException(404, "not_found")
-    return Response(bytes(pr.photo), media_type=pr.photo_mime, headers={
-        "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "sandbox"})
+    return Response(
+        bytes(pr.photo),
+        media_type=pr.photo_mime,
+        headers={
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox",
+        },
+    )
 
 
 @router.delete("/{pid}/photo")
-def delete_photo(pid: str, request: Request, user: User = Depends(active_user), db: Session = Depends(get_db)):
+def delete_photo(
+    pid: str, request: Request, user: User = Depends(active_user), db: Session = Depends(get_db)
+):
     p = patient_access(db, user, pid)
     pr = profile_of(db, p)
     pr.photo, pr.photo_mime = None, ""
@@ -558,7 +746,7 @@ def delete_photo(pid: str, request: Request, user: User = Depends(active_user), 
     return {"has_photo": False}
 
 
-# ------------------------------------------------------------------ visite
+# ------------------------------------------------------------------ visits
 class MeasureIn(BaseModel):
     label: str = Field(max_length=80)
     value: float
@@ -580,8 +768,13 @@ VISIT_FIELDS = ["weight_kg", "waist_cm", "leg_length_cm", "calf_cm", "biceps_cm"
 
 
 def _visit_dict(v: Visit, docs: list) -> dict:
-    d = {"id": str(v.id), "date": v.date.isoformat(), "notes": v.notes, "extra": v.extra or [],
-         "attachments": [_doc_dict(x) for x in docs]}
+    d = {
+        "id": str(v.id),
+        "date": v.date.isoformat(),
+        "notes": v.notes,
+        "extra": v.extra or [],
+        "attachments": [_doc_dict(x) for x in docs],
+    }
     for f in VISIT_FIELDS:
         d[f] = getattr(v, f)
     return d
@@ -596,25 +789,41 @@ def _own_visit(db: Session, p: User, vid: str) -> Visit:
 
 @router.get("/{pid}/visits")
 def list_visits(pid: str, user: User = Depends(active_user), db: Session = Depends(get_db)):
-    """Visibili sia al medico sia al paziente (il paziente le vede in sola lettura)."""
+    """Visible to both doctor and patient (read-only for the patient)."""
     p = patient_access(db, user, pid)
-    visits = list(db.scalars(select(Visit).where(Visit.patient_id == p.id)
-                             .order_by(Visit.date.desc(), Visit.created_at.desc())))
+    visits = list(
+        db.scalars(
+            select(Visit).where(Visit.patient_id == p.id).order_by(Visit.date.desc(), Visit.created_at.desc())
+        )
+    )
     docs: dict = {}
     if visits:
-        for x in db.scalars(select(PatientDocument).where(
-                PatientDocument.visit_id.in_([v.id for v in visits])).order_by(PatientDocument.created_at)):
+        for x in db.scalars(
+            select(PatientDocument)
+            .where(PatientDocument.visit_id.in_([v.id for v in visits]))
+            .order_by(PatientDocument.created_at)
+        ):
             docs.setdefault(x.visit_id, []).append(x)
     return [_visit_dict(v, docs.get(v.id, [])) for v in visits]
 
 
 @router.post("/{pid}/visits")
-def create_visit(pid: str, body: VisitIn, request: Request, user: User = Depends(doctor_user),
-                 db: Session = Depends(get_db)):
+def create_visit(
+    pid: str,
+    body: VisitIn,
+    request: Request,
+    user: User = Depends(doctor_user),
+    db: Session = Depends(get_db),
+):
     p = patient_access(db, user, pid, doctor_only=True)
-    v = Visit(doctor_id=user.id, patient_id=p.id, date=body.date, notes=body.notes,
-              extra=[m.model_dump() for m in body.extra if m.label.strip()],
-              **{f: getattr(body, f) for f in VISIT_FIELDS})
+    v = Visit(
+        doctor_id=user.id,
+        patient_id=p.id,
+        date=body.date,
+        notes=body.notes,
+        extra=[m.model_dump() for m in body.extra if m.label.strip()],
+        **{f: getattr(body, f) for f in VISIT_FIELDS},
+    )
     db.add(v)
     db.flush()
     audit(db, user, "visit_create", "visit", f"{p.username} {body.date}", request)
@@ -622,8 +831,14 @@ def create_visit(pid: str, body: VisitIn, request: Request, user: User = Depends
 
 
 @router.put("/{pid}/visits/{vid}")
-def update_visit(pid: str, vid: str, body: VisitIn, request: Request, user: User = Depends(doctor_user),
-                 db: Session = Depends(get_db)):
+def update_visit(
+    pid: str,
+    vid: str,
+    body: VisitIn,
+    request: Request,
+    user: User = Depends(doctor_user),
+    db: Session = Depends(get_db),
+):
     p = patient_access(db, user, pid, doctor_only=True)
     v = _own_visit(db, p, vid)
     v.date, v.notes = body.date, body.notes
@@ -636,8 +851,9 @@ def update_visit(pid: str, vid: str, body: VisitIn, request: Request, user: User
 
 
 @router.delete("/{pid}/visits/{vid}")
-def delete_visit(pid: str, vid: str, request: Request, user: User = Depends(doctor_user),
-                 db: Session = Depends(get_db)):
+def delete_visit(
+    pid: str, vid: str, request: Request, user: User = Depends(doctor_user), db: Session = Depends(get_db)
+):
     p = patient_access(db, user, pid, doctor_only=True)
     v = _own_visit(db, p, vid)
     db.execute(delete(PatientDocument).where(PatientDocument.visit_id == v.id))

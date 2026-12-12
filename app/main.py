@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, config
+from . import config
 from .db import SessionLocal, engine
 from .routers import admin, auth, backup, diets, patients, reports
 from .seed import init_db
@@ -25,13 +25,14 @@ DOCS = ROOT.parent / "docs"
 
 async def _sampler():
     import psutil
+
     psutil.cpu_percent(interval=None)
     while True:
         await asyncio.sleep(config.METRICS_INTERVAL_S)
         try:
             await asyncio.to_thread(metrics.sample, SessionLocal)
         except Exception:
-            log.exception("campionamento metriche fallito")
+            log.exception("metrics sampling failed")
 
 
 @asynccontextmanager
@@ -39,24 +40,33 @@ async def lifespan(app: FastAPI):
     metrics.install_log_handler()
     init_db(engine, SessionLocal)
     task = asyncio.create_task(_sampler())
-    log.info("Nutriplan %s avviato", config.VERSION)
+    log.info("Nutriplan %s started", config.VERSION)
     yield
     task.cancel()
 
 
-app = FastAPI(title="Nutriplan", version=config.VERSION, lifespan=lifespan, docs_url=None, redoc_url=None,
-              openapi_url=None)
+app = FastAPI(
+    title="Nutriplan",
+    version=config.VERSION,
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    if (request.url.path.startswith("/api/") and request.method in ("POST", "PUT", "PATCH", "DELETE")
-            and request.headers.get("x-requested-with") != "nutriplan"):
+    if (
+        request.url.path.startswith("/api/")
+        and request.method in ("POST", "PUT", "PATCH", "DELETE")
+        and request.headers.get("x-requested-with") != "nutriplan"
+    ):
         return JSONResponse({"detail": "csrf"}, status_code=403)
     try:
         resp = await call_next(request)
     except Exception:
-        log.exception("Errore non gestito su %s %s", request.method, request.url.path)
+        log.exception("Unhandled error on %s %s", request.method, request.url.path)
         metrics.count_request(500)
         return JSONResponse({"detail": "server_error"}, status_code=500)
     if request.url.path.startswith("/api/"):
@@ -68,15 +78,20 @@ async def security_headers(request: Request, call_next):
     resp.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
-        "frame-ancestors 'none'; object-src 'self'; base-uri 'self'; form-action 'self'")
+        "frame-ancestors 'none'; object-src 'self'; base-uri 'self'; form-action 'self'",
+    )
     return resp
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_handler(request: Request, exc: RequestValidationError):
-    return JSONResponse({"detail": "validation_error",
-                         "errors": [{"loc": list(e["loc"])[1:], "msg": e["msg"]} for e in exc.errors()]},
-                        status_code=422)
+    return JSONResponse(
+        {
+            "detail": "validation_error",
+            "errors": [{"loc": list(e["loc"])[1:], "msg": e["msg"]} for e in exc.errors()],
+        },
+        status_code=422,
+    )
 
 
 for r in (auth.router, admin.router, patients.router, diets.router, reports.router, backup.router):
