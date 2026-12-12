@@ -3,7 +3,6 @@ import { api } from "../../api";
 import { Field, FileButton, Spinner } from "../../components/Common";
 import { useDialogs } from "../../components/Dialogs";
 import { Icon } from "../../components/Icon";
-import { SamplePdfButton } from "../../components/ImportPdf";
 import { useI18n } from "../../i18n";
 import { usePageTitle } from "../../layout/Title";
 import { useAsync } from "../../lib/useAsync";
@@ -65,7 +64,6 @@ export function ImportDietsPage() {
               <Icon name="upload" />
               {t("import_pdf")}
             </button>
-            <SamplePdfButton />
           </div>
         </div>
       )}
