@@ -15,7 +15,7 @@ Web food diary for doctors/nutritionists and patients. The doctor builds meal pl
 - **Admin**: CPU/memory/disk load, connected users, activity and application logs, usage, activate/deactivate/delete users, **move patients (all or some) from one doctor to another**, import diets from PDF, full backup.
 - Light/dark theme, Italian/English, responsive, collapsible sidebar, persistent login, one-time passwords for resets.
 
-Sample plans transcribed from `piano_a.pdf` and `piano_b.pdf` are created with the demo data. They can also be loaded at any time by uploading the PDFs: doctors from **Diets → Import from PDF**, the administrator from **Import diets** (choosing the target doctor). The source PDFs are scans, so they are recognised by fingerprint (title/pages/hash) and the already transcribed plan is created; arbitrary PDFs are not parsed (that would need OCR).
+Two sample plans (A and B, transcribed from real paper plans with the personal data removed) are created with the demo data. They can also be loaded at any time by uploading the PDFs: doctors from **Diets → Import from PDF**, the administrator from **Import diets** (choosing the target doctor). The source PDFs are scans, so they are recognised by fingerprint (title/pages/hash) and the already transcribed plan is created; arbitrary PDFs are not parsed (that would need OCR).
 
 ## Quick start (development)
 ```bash
