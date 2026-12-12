@@ -1,7 +1,8 @@
 import os
 
 os.environ["DATABASE_URL"] = os.getenv(
-    "TEST_DATABASE_URL", "postgresql+psycopg://nutriplan:nutriplan@localhost:55432/nutriplan_test")
+    "TEST_DATABASE_URL", "postgresql+psycopg://nutriplan:nutriplan@localhost:55432/nutriplan_test"
+)
 os.environ["SEED_DEMO"] = "true"
 os.environ["METRICS_INTERVAL_S"] = "3600"
 
@@ -20,7 +21,6 @@ with _admin.connect() as _c:
 _admin.dispose()
 
 from app.db import engine
-from app.models import Base
 
 
 @pytest.fixture(scope="session")
@@ -29,6 +29,7 @@ def app_client():
         c.execute(text("drop schema public cascade"))
         c.execute(text("create schema public"))
     from app.main import app
+
     with TestClient(app) as c:
         yield c
 
@@ -44,7 +45,11 @@ def login(app_client):
 
     def _login(user, pw=None):
         c = make_client(app)
-        r = c.post("/api/auth/login", json={"username": user, "password": pw or user if user != "admin" else (pw or "admin123")})
+        r = c.post(
+            "/api/auth/login",
+            json={"username": user, "password": pw or user if user != "admin" else (pw or "admin123")},
+        )
         assert r.status_code == 200, r.text
         return c
+
     return _login

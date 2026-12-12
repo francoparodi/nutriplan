@@ -1,19 +1,35 @@
-"""Modello dati di Nutriplan (PostgreSQL).
+"""Nutriplan data model (PostgreSQL).
 
-Tutte le chiavi primarie sono UUID, cosi' i backup per singolo medico possono essere
-ripristinati senza collisioni. Le tabelle di proprieta' del medico hanno la colonna
-denormalizzata ``doctor_id``: semplifica i controlli di accesso e il backup per medico.
+All primary keys are UUIDs, so single-doctor backups can be restored without
+collisions. Tables owned by a doctor carry a denormalised ``doctor_id`` column: it
+simplifies access checks and per-doctor backups.
 """
-import uuid
-from datetime import date, datetime, timezone
 
-from sqlalchemy import (BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary,
-                        Numeric, String, Text, UniqueConstraint, Uuid, JSON, Float, Index)
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, deferred
+import uuid
+from datetime import UTC, date, datetime
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column
 
 
 def now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):
@@ -24,7 +40,7 @@ def pk():
     return mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
 
 
-# ----------------------------------------------------------------- utenti / sessioni
+# ----------------------------------------------------------------- users / sessions
 class User(Base):
     __tablename__ = "users"
     id: Mapped[uuid.UUID] = pk()
@@ -36,7 +52,8 @@ class User(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     doctor_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     # optional contact details (all roles); the patient's phone used to live in PatientProfile
     phone: Mapped[str] = mapped_column(String(120), default="")
     whatsapp: Mapped[str] = mapped_column(String(120), default="")
@@ -98,11 +115,12 @@ class Metric(Base):
     errors: Mapped[int] = mapped_column(Integer, default=0)
 
 
-# ----------------------------------------------------------------- paziente
+# ----------------------------------------------------------------- patient
 class PatientProfile(Base):
     __tablename__ = "patient_profiles"
     patient_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     sex: Mapped[str] = mapped_column(String(10), default="")
@@ -125,28 +143,35 @@ class PatientProfile(Base):
 
 
 class UserPhoto(Base):
-    """Foto profilo del medico (quella del paziente e' in PatientProfile)."""
+    """Doctor's profile photo (the patient's one is in PatientProfile)."""
+
     __tablename__ = "user_photos"
-    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
-    doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)  # = user_id; serve a backup e scoping
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    doctor_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, index=True
+    )  # = user_id; used for backups and access scoping
     mime: Mapped[str] = mapped_column(String(60), default="")
     data: Mapped[bytes] = deferred(mapped_column(LargeBinary))
 
 
 class Visit(Base):
-    """Visita/controllo registrato dal medico: misure, note e allegati (documenti con visit_id)."""
+    """Visit/check-up recorded by the doctor: measurements, notes and attachments (documents with visit_id)."""
+
     __tablename__ = "visits"
     id: Mapped[uuid.UUID] = pk()
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     patient_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     date: Mapped[date] = mapped_column(Date)
     weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
-    waist_cm: Mapped[float | None] = mapped_column(Float, nullable=True)       # girovita
-    leg_length_cm: Mapped[float | None] = mapped_column(Float, nullable=True)  # lunghezza muscolo gamba
-    calf_cm: Mapped[float | None] = mapped_column(Float, nullable=True)        # circonferenza polpaccio
-    biceps_cm: Mapped[float | None] = mapped_column(Float, nullable=True)      # circonferenza bicipite
-    extra: Mapped[list] = mapped_column(JSON, default=list)                    # [{label, value, unit}]
+    waist_cm: Mapped[float | None] = mapped_column(Float, nullable=True)  # waist circumference
+    leg_length_cm: Mapped[float | None] = mapped_column(Float, nullable=True)  # leg muscle length
+    calf_cm: Mapped[float | None] = mapped_column(Float, nullable=True)  # calf circumference
+    biceps_cm: Mapped[float | None] = mapped_column(Float, nullable=True)  # biceps circumference
+    extra: Mapped[list] = mapped_column(JSON, default=list)  # [{label, value, unit}]
     notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -156,7 +181,8 @@ class PatientDocument(Base):
     id: Mapped[uuid.UUID] = pk()
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     patient_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     kind: Mapped[str] = mapped_column(String(12), default="document")  # document | photo | recipe
     title: Mapped[str] = mapped_column(String(200), default="")
     filename: Mapped[str] = mapped_column(String(255), default="")
@@ -165,7 +191,7 @@ class PatientDocument(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     visible_to_patient: Mapped[bool] = mapped_column(Boolean, default=False)
     uploaded_by: Mapped[str] = mapped_column(String(10), default="doctor")  # doctor | patient
-    visit_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)  # allegato a una visita
+    visit_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)  # attached to a visit
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     data: Mapped[bytes] = deferred(mapped_column(LargeBinary))
 
@@ -176,25 +202,26 @@ class Weight(Base):
     id: Mapped[uuid.UUID] = pk()
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     patient_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     date: Mapped[date] = mapped_column(Date)
     kg: Mapped[float] = mapped_column(Numeric(5, 2))
     note: Mapped[str] = mapped_column(String(255), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
-# ----------------------------------------------------------------- dieta
+# ----------------------------------------------------------------- diet
 class Diet(Base):
     __tablename__ = "diets"
     id: Mapped[uuid.UUID] = pk()
-    doctor_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True)
     patient_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
-    notes: Mapped[str] = mapped_column(Text, default="")  # indicazioni generali (una per riga)
-    conversion: Mapped[list] = mapped_column(JSON, default=list)  # tabella crudo/cotto [{name, raw}]
+    notes: Mapped[str] = mapped_column(Text, default="")  # general advice (one per line)
+    conversion: Mapped[list] = mapped_column(JSON, default=list)  # raw/cooked table [{name, raw}]
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(String(10), default="active")  # active | archived
@@ -203,7 +230,8 @@ class Diet(Base):
 
 
 class DietGroup(Base):
-    """Gruppo di sostituzione (es. CARNE 200 g, PANE 70 g, FRUTTA 150 g, DOLCE...)."""
+    """Substitution group (e.g. MEAT 200 g, BREAD 70 g, FRUIT 150 g, DESSERT...)."""
+
     __tablename__ = "diet_groups"
     id: Mapped[uuid.UUID] = pk()
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
@@ -220,12 +248,13 @@ class DietGroupMember(Base):
     id: Mapped[uuid.UUID] = pk()
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     group_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("diet_groups.id", ondelete="CASCADE"), index=True)
+        Uuid, ForeignKey("diet_groups.id", ondelete="CASCADE"), index=True
+    )
     position: Mapped[int] = mapped_column(Integer, default=0)
     name: Mapped[str] = mapped_column(String(200))
     qty: Mapped[float | None] = mapped_column(Float, nullable=True)
     unit: Mapped[str] = mapped_column(String(20), default="g")
-    qty_text: Mapped[str] = mapped_column(String(120), default="")  # testo libero (es. "90 g + 70 g")
+    qty_text: Mapped[str] = mapped_column(String(120), default="")  # free text (e.g. "90 g + 70 g")
     note: Mapped[str] = mapped_column(String(255), default="")
     max_per_week: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
@@ -237,19 +266,22 @@ class DietMeal(Base):
     diet_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("diets.id", ondelete="CASCADE"), index=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
     name: Mapped[str] = mapped_column(String(120))
-    time: Mapped[str] = mapped_column(String(5), default="")  # HH:MM suggerito
+    time: Mapped[str] = mapped_column(String(5), default="")  # suggested HH:MM
     kind: Mapped[str] = mapped_column(String(10), default="meal")  # meal | extras
     required: Mapped[bool] = mapped_column(Boolean, default=True)
-    same_as_meal_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)  # "come a pranzo"
+    same_as_meal_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)  # "same as lunch"
     note: Mapped[str] = mapped_column(Text, default="")
 
 
 class DietOption(Base):
-    """Alternativa di un pasto (A, B, C...) oppure componente sempre presente ("addon")."""
+    """Alternative of a meal (A, B, C...) or a component that is always present ("addon")."""
+
     __tablename__ = "diet_options"
     id: Mapped[uuid.UUID] = pk()
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
-    meal_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("diet_meals.id", ondelete="CASCADE"), index=True)
+    meal_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("diet_meals.id", ondelete="CASCADE"), index=True
+    )
     position: Mapped[int] = mapped_column(Integer, default=0)
     label: Mapped[str] = mapped_column(String(60), default="")  # "A", "B"...
     course: Mapped[str] = mapped_column(String(20), default="")  # "I", "II"
@@ -263,33 +295,37 @@ class DietItem(Base):
     id: Mapped[uuid.UUID] = pk()
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     option_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("diet_options.id", ondelete="CASCADE"), index=True)
+        Uuid, ForeignKey("diet_options.id", ondelete="CASCADE"), index=True
+    )
     position: Mapped[int] = mapped_column(Integer, default=0)
     name: Mapped[str] = mapped_column(String(200))
     qty: Mapped[float | None] = mapped_column(Float, nullable=True)
     unit: Mapped[str] = mapped_column(String(20), default="g")
     qty_text: Mapped[str] = mapped_column(String(120), default="")
-    group_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)  # sostituibile (asterisco)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)  # can be substituted (asterisk)
     note: Mapped[str] = mapped_column(String(255), default="")
     max_per_week: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
-# ----------------------------------------------------------------- diario
+# ----------------------------------------------------------------- diary
 class MealLog(Base):
     __tablename__ = "meal_logs"
-    __table_args__ = (UniqueConstraint("patient_id", "date", "meal_id"),
-                      Index("ix_meal_logs_patient_date", "patient_id", "date"))
+    __table_args__ = (
+        UniqueConstraint("patient_id", "date", "meal_id"),
+        Index("ix_meal_logs_patient_date", "patient_id", "date"),
+    )
     id: Mapped[uuid.UUID] = pk()
     doctor_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     patient_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     date: Mapped[date] = mapped_column(Date)
     diet_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     meal_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     meal_name: Mapped[str] = mapped_column(String(120), default="")
     status: Mapped[str] = mapped_column(String(10), default="done")  # done | off_plan | skipped
     option_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
-    option_label: Mapped[str] = mapped_column(Text, default="")  # istantanea testuale
+    option_label: Mapped[str] = mapped_column(Text, default="")  # text snapshot
     substitutions: Mapped[list] = mapped_column(JSON, default=list)
     extras: Mapped[list] = mapped_column(JSON, default=list)
     # quantities changed by the patient: [{item_id, item_name, unit, planned, actual}]
@@ -299,8 +335,18 @@ class MealLog(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
-# Ordine di dipendenza per backup/restore (le tabelle "figlie" dopo le "madri").
+# Dependency order for backup/restore (child tables after their parents).
 SCOPED_TABLES = [
-    PatientProfile, UserPhoto, Visit, PatientDocument, Weight, Diet, DietGroup, DietGroupMember,
-    DietMeal, DietOption, DietItem, MealLog,
+    PatientProfile,
+    UserPhoto,
+    Visit,
+    PatientDocument,
+    Weight,
+    Diet,
+    DietGroup,
+    DietGroupMember,
+    DietMeal,
+    DietOption,
+    DietItem,
+    MealLog,
 ]
