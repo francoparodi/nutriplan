@@ -8,7 +8,7 @@ import { usePageTitle } from "../../layout/Title";
 import { useAsync } from "../../lib/useAsync";
 import type { AdminUser } from "../../types";
 
-/** Admin: load Franco.pdf / Giorgia.pdf as ready-made diets into a chosen doctor's account. */
+/** Admin: load the demo plan PDFs as ready-made diets into a chosen doctor's account. */
 export function ImportDietsPage() {
   const { t } = useI18n();
   usePageTitle(t("nav_import"));

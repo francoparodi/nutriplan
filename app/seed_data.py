@@ -1,4 +1,4 @@
-"""Piani alimentari dimostrativi, trascritti da Franco.pdf e Giorgia.pdf."""
+"""Demo meal plans A and B, transcribed from two paper plans (personal data removed)."""
 
 from .services.diet import DietIn
 
@@ -47,7 +47,7 @@ def MEAL(mid, name, time, options, same_as=None, kind="meal", required=True, not
     }
 
 
-def franco() -> DietIn:
+def plan_a() -> DietIn:
     groups = [
         G(
             "g_carne",
@@ -284,8 +284,8 @@ def franco() -> DietIn:
     ]
     return DietIn.model_validate(
         {
-            "name": "Piano alimentare - Parodi Franco",
-            "description": "Piano dimostrativo (da Franco.pdf)",
+            "name": "Piano alimentare - Rossi Mario",
+            "description": "Piano dimostrativo A",
             "notes": "\n".join(NOTES),
             "conversion": [
                 {"name": n, "raw": r}
@@ -305,7 +305,7 @@ def franco() -> DietIn:
     )
 
 
-def giorgia() -> DietIn:
+def plan_b() -> DietIn:
     groups = [
         G(
             "g_carne",
@@ -495,8 +495,8 @@ def giorgia() -> DietIn:
     ]
     return DietIn.model_validate(
         {
-            "name": "Piano alimentare - Bernardi Giorgia",
-            "description": "Piano dimostrativo (da Giorgia.pdf)",
+            "name": "Piano alimentare - Bianchi Anna",
+            "description": "Piano dimostrativo B",
             "notes": "\n".join([*NOTES, "Acqua e limone sempre"]),
             "conversion": [
                 {"name": n, "raw": r}

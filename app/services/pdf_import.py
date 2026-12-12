@@ -12,22 +12,22 @@ import re
 
 from pypdf import PdfReader
 
-from ..seed_data import franco, giorgia
+from ..seed_data import plan_a, plan_b
 from .diet import DietIn
 
 KNOWN = {
-    "franco": {
-        "title": "parodi_franco_piano_alimentare",
+    "plan_a": {
+        "title": "piano_alimentare_a",
         "pages": 7,
-        "stem": "franco",
-        "build": franco,
+        "stem": "piano_a",
+        "build": plan_a,
         "sha256": "2d7b29ef809611b8",
     },
-    "giorgia": {
-        "title": "bernardi_giorgia_piano_alimentare",
+    "plan_b": {
+        "title": "piano_alimentare_b",
         "pages": 6,
-        "stem": "giorgia",
-        "build": giorgia,
+        "stem": "piano_b",
+        "build": plan_b,
         "sha256": "623ca536f9c181ac",
     },
 }
@@ -38,7 +38,7 @@ def _norm(s: str) -> str:
 
 
 def identify(data: bytes, filename: str = "") -> str | None:
-    """Returns "franco" / "giorgia" when the PDF is one of the known plans, else None.
+    """Returns "plan_a" / "plan_b" when the PDF is one of the known plans, else None.
 
     Raises ValueError("not_pdf") if the content is not a PDF at all."""
     if not data.startswith(b"%PDF"):

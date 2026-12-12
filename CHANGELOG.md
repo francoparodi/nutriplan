@@ -6,6 +6,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Demo data anonymised: the demo patients are now `mario` (Mario Rossi) and
+  `anna` (Anna Bianchi), and the sample plans are "demo plan A" and "B".
+  Existing databases are not modified.
+- The PDF importer recognises the demo plans by content fingerprint or as
+  `piano_a.pdf` / `piano_b.pdf`; names of real people were removed from the code.
+
 ### Removed
 - The "Example PDF" download and the bundled sample PDF: it was a real
   person's meal plan. Known plans can still be imported from their own PDFs.
