@@ -115,4 +115,3 @@ networks:
     name: web
   internal:
     internal: true   # no outbound/inbound internet access, app <-> db only
-
