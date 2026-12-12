@@ -30,7 +30,9 @@ export function ImportDietsPage() {
       const fd = new FormData();
       fd.append("file", f);
       fd.append("doctor_id", target);
-      const r = await run(() => api.upload<{ name: string; doctor: string }>("/api/admin/import-diet-pdf", fd));
+      const r = await run(() =>
+        api.upload<{ name: string; doctor: string }>("/api/admin/import-diet-pdf", fd),
+      );
       out.push(r ? `✓ ${f.name} → ${r.name} (${r.doctor})` : `✗ ${f.name}`);
     }
     setResults(out);
@@ -41,20 +43,39 @@ export function ImportDietsPage() {
     <div className="card" style={{ maxWidth: 720 }}>
       <h2>{t("nav_import")}</h2>
       <p className="muted">{t("import_admin_help")}</p>
-      {active.length === 0 ? <div className="alert warn">{t("import_need_doctor")}</div> : (
+      {active.length === 0 ? (
+        <div className="alert warn">{t("import_need_doctor")}</div>
+      ) : (
         <div className="col">
           <Field label={t("import_target_doctor")}>
             <select value={target} onChange={(e) => setDoctor(e.target.value)}>
-              {active.map((d) => <option key={d.id} value={d.id}>{d.full_name || d.username} (@{d.username})</option>)}
+              {active.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.full_name || d.username} (@{d.username})
+                </option>
+              ))}
             </select>
           </Field>
-          <div className="f"><span>{t("import_pdf_files")}</span>
+          <div className="f">
+            <span>{t("import_pdf_files")}</span>
             <FileButton multiple accept="application/pdf,.pdf" files={files} onChange={setFiles} />
           </div>
-          <div className="row"><button className="btn primary" onClick={() => void submit()}><Icon name="upload" />{t("import_pdf")}</button><SamplePdfButton /></div>
+          <div className="row">
+            <button className="btn primary" onClick={() => void submit()}>
+              <Icon name="upload" />
+              {t("import_pdf")}
+            </button>
+            <SamplePdfButton />
+          </div>
         </div>
       )}
-      {results.length > 0 && <ul className="mt">{results.map((r, i) => <li key={i}>{r}</li>)}</ul>}
+      {results.length > 0 && (
+        <ul className="mt">
+          {results.map((r, i) => (
+            <li key={i}>{r}</li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

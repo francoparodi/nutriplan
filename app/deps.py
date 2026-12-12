@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from datetime import date as date_cls
 
 from fastapi import Depends, HTTPException, Request
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from . import config
 from .db import get_db
-from .models import AuditLog, User, UserSession, PatientProfile
+from .models import AuditLog, PatientProfile, User, UserSession
 from .security import token_hash
 
 COOKIE = "nutriplan_session"
@@ -27,15 +27,27 @@ def client_ip(request: Request) -> str:
     return (request.client.host if request.client else "")[:64]
 
 
-def audit(db: Session, user: User | None, action: str, entity: str = "", detail: str = "",
-          request: Request | None = None, username: str = "", commit: bool = True):
-    db.add(AuditLog(
-        user_id=user.id if user else None,
-        username=(user.username if user else username)[:64],
-        role=user.role if user else "",
-        action=action, entity=entity[:64], detail=detail[:2000],
-        ip=client_ip(request) if request else "",
-    ))
+def audit(
+    db: Session,
+    user: User | None,
+    action: str,
+    entity: str = "",
+    detail: str = "",
+    request: Request | None = None,
+    username: str = "",
+    commit: bool = True,
+):
+    db.add(
+        AuditLog(
+            user_id=user.id if user else None,
+            username=(user.username if user else username)[:64],
+            role=user.role if user else "",
+            action=action,
+            entity=entity[:64],
+            detail=detail[:2000],
+            ip=client_ip(request) if request else "",
+        )
+    )
     if commit:
         db.commit()
 
@@ -45,7 +57,7 @@ def current_session(request: Request, db: Session) -> UserSession | None:
     if not tok:
         return None
     s = db.scalar(select(UserSession).where(UserSession.token_hash == token_hash(tok)))
-    if not s or s.expires_at < datetime.now(timezone.utc):
+    if not s or s.expires_at < datetime.now(UTC):
         return None
     return s
 
@@ -57,8 +69,8 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = db.get(User, s.user_id)
     if not user or not user.active:
         raise HTTPException(401, "not_authenticated")
-    now = datetime.now(timezone.utc)
-    # aggiornamento "last seen" (al massimo ogni 30 s) e rinnovo scorrevole della sessione
+    now = datetime.now(UTC)
+    # update "last seen" (at most every 30 s) and slide the session expiry
     if (now - s.last_seen_at).total_seconds() > 30:
         s.last_seen_at = now
         s.expires_at = now + timedelta(days=config.SESSION_DAYS)
@@ -69,7 +81,7 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
 
 
 def active_user(request: Request, user: User = Depends(current_user)) -> User:
-    """Utente autenticato che non deve cambiare la password."""
+    """Authenticated user who is not required to change their password."""
     if user.must_change_password:
         raise HTTPException(403, "password_change_required")
     return user
@@ -80,6 +92,7 @@ def require_roles(*roles: str):
         if user.role not in roles:
             raise HTTPException(403, "forbidden")
         return user
+
     return dep
 
 
@@ -91,14 +104,14 @@ def parse_uuid(v: str) -> uuid.UUID:
     try:
         return uuid.UUID(str(v))
     except ValueError:
-        raise HTTPException(404, "not_found")
+        raise HTTPException(404, "not_found") from None
 
 
 def patient_access(db: Session, user: User, pid: str, doctor_only: bool = False) -> User:
-    """Restituisce il paziente se l'utente ha diritto di accedervi.
+    """Returns the patient if the user is allowed to access them.
 
-    Medico: solo i propri pazienti. Paziente: solo se stesso (e solo se doctor_only=False).
-    L'admin non accede mai ai dati clinici."""
+    Doctor: only their own patients. Patient: only themselves (and only if doctor_only=False).
+    The admin never accesses clinical data."""
     p = db.get(User, parse_uuid(pid))
     if not p or p.role != "patient":
         raise HTTPException(404, "not_found")

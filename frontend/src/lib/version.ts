@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
-export interface AppVersion { version: string; commit: string }
+export interface AppVersion {
+  version: string;
+  commit: string;
+}
 
 let cache: AppVersion | null = null;
 let pending: Promise<AppVersion> | null = null;
@@ -9,7 +12,10 @@ function load(): Promise<AppVersion> {
   if (cache) return Promise.resolve(cache);
   pending ??= fetch("/api/health")
     .then((r) => r.json())
-    .then((j) => { cache = { version: String(j.version ?? ""), commit: String(j.commit ?? "") }; return cache; })
+    .then((j) => {
+      cache = { version: String(j.version ?? ""), commit: String(j.commit ?? "") };
+      return cache;
+    })
     .catch(() => ({ version: "", commit: "" }));
   return pending;
 }
@@ -19,8 +25,12 @@ export function useAppVersion(): AppVersion | null {
   const [v, setV] = useState<AppVersion | null>(cache);
   useEffect(() => {
     let live = true;
-    void load().then((x) => { if (live) setV(x); });
-    return () => { live = false; };
+    void load().then((x) => {
+      if (live) setV(x);
+    });
+    return () => {
+      live = false;
+    };
   }, []);
   return v && v.version ? v : null;
 }

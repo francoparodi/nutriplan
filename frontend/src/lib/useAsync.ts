@@ -23,7 +23,10 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
     setLoading(true);
     try {
       const r = await fnRef.current();
-      if (id === seq.current) { setData(r); setError(undefined); }
+      if (id === seq.current) {
+        setData(r);
+        setError(undefined);
+      }
     } catch (e) {
       if (id === seq.current) setError(e as Error);
     } finally {
@@ -31,7 +34,8 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
     }
   }, []);
 
-  useEffect(() => { void load(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    void load(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
   return { data, error, loading, reload: load, setData };
