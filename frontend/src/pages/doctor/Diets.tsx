@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { Field, FileButton, Spinner } from "../../components/Common";
-import { ImportPdfButton, SamplePdfButton } from "../../components/ImportPdf";
+import { ImportPdfButton } from "../../components/ImportPdf";
 import { useDialogs } from "../../components/Dialogs";
 import { Icon } from "../../components/Icon";
 import { useI18n } from "../../i18n";
@@ -52,7 +52,6 @@ export function DietsPage() {
       <div className="row spread mb">
         <h2 style={{ margin: 0 }}>{t("diets")}</h2>
         <div className="row">
-          <SamplePdfButton />
           <ImportPdfButton onImported={(id) => nav(`/diets/${id}`)} />
           <button
             className="btn primary"

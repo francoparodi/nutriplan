@@ -500,8 +500,6 @@ export const DICT: Record<Lang, Record<string, string>> = {
     my_health_help:
       "Segnala qui allergie, intolleranze o patologie: il medico le vedrà e ne terrà conto nella dieta.",
     patients_click_hint: "Cliccare su un paziente per visualizzare la sua scheda",
-    sample_pdf: "Esempio PDF",
-    sample_pdf_help: "Scarica piano_a.pdf, un PDF di esempio da caricare con «Importa da PDF»",
     nav_import: "Importa diete",
     import_pdf: "Importa da PDF",
     import_pdf_done: "Dieta importata",
@@ -1026,8 +1024,6 @@ export const DICT: Record<Lang, Record<string, string>> = {
     my_health_help:
       "Report allergies, intolerances or conditions here: your doctor will see them and take them into account in your diet.",
     patients_click_hint: "Click on a patient to view their record",
-    sample_pdf: "Example PDF",
-    sample_pdf_help: "Download piano_a.pdf, an example PDF to upload with “Import from PDF”",
     nav_import: "Import diets",
     import_pdf: "Import from PDF",
     import_pdf_done: "Diet imported",

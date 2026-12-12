@@ -684,19 +684,6 @@ def test_import_diet_from_pdf(login, app_client):
     assert names.count("Piano alimentare - Rossi Mario") >= 2
 
 
-def test_sample_pdf_download_and_roundtrip(login):
-    med, adm, fr = login("medico"), login("admin"), login("mario")
-    r = med.get("/api/diets/sample-pdf")
-    assert (
-        r.status_code == 200 and r.content[:4] == b"%PDF" and "piano_a.pdf" in r.headers["content-disposition"]
-    )
-    assert adm.get("/api/diets/sample-pdf").status_code == 200
-    assert fr.get("/api/diets/sample-pdf").status_code == 403
-    # the example is exactly what the importer recognises
-    up = med.post("/api/diets/import-pdf", files={"file": ("piano_a.pdf", r.content, "application/pdf")})
-    assert up.status_code == 200 and up.json()["name"] == "Piano alimentare - Rossi Mario"
-
-
 def test_admin_moves_patients_between_doctors(login, app_client):
     adm, med = login("admin"), login("medico")
     adm.post(
