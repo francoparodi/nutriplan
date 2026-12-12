@@ -18,7 +18,9 @@ export function CalendarGrid({ month, days, selected, onPick, onMonth }: Props) 
   const today = D.today();
   const start = new Date(first);
   start.setDate(1 - startDow);
-  const names = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: "short" }));
+  const names = Array.from({ length: 7 }, (_, i) =>
+    new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: "short" }),
+  );
   const cells = [];
   for (let i = 0; i < 42; i++) {
     const d = new Date(start);
@@ -33,11 +35,28 @@ export function CalendarGrid({ month, days, selected, onPick, onMonth }: Props) 
       else if (info.done > 0 || info.off_plan > 0 || info.skipped > 0) cls = "part";
       else if (iso < today) cls = "bad";
     }
-    const classes = [cls, d.getMonth() !== first.getMonth() ? "out" : "", iso === selected ? "sel" : "", iso === today ? "today" : ""].filter(Boolean).join(" ");
+    const classes = [
+      cls,
+      d.getMonth() !== first.getMonth() ? "out" : "",
+      iso === selected ? "sel" : "",
+      iso === today ? "today" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     cells.push(
-      <button key={iso} type="button" className={classes} onClick={() => onPick(iso)} aria-label={D.long(iso, locale)}>
+      <button
+        key={iso}
+        type="button"
+        className={classes}
+        onClick={() => onPick(iso)}
+        aria-label={D.long(iso, locale)}
+      >
         <span className="n">{d.getDate()}</span>
-        {info && info.required ? <span className="dot">{info.done}/{info.required}</span> : null}
+        {info && info.required ? (
+          <span className="dot">
+            {info.done}/{info.required}
+          </span>
+        ) : null}
       </button>,
     );
   }
@@ -45,18 +64,37 @@ export function CalendarGrid({ month, days, selected, onPick, onMonth }: Props) 
   return (
     <div>
       <div className="row spread mb">
-        <button className="iconbtn" type="button" onClick={() => onMonth(shift(-1))} aria-label={t("prev")}><Icon name="back" /></button>
-        <b style={{ textTransform: "capitalize" }}>{first.toLocaleDateString(locale, { month: "long", year: "numeric" })}</b>
-        <button className="iconbtn" type="button" onClick={() => onMonth(shift(1))} aria-label={t("next")}><Icon name="next" /></button>
+        <button className="iconbtn" type="button" onClick={() => onMonth(shift(-1))} aria-label={t("prev")}>
+          <Icon name="back" />
+        </button>
+        <b style={{ textTransform: "capitalize" }}>
+          {first.toLocaleDateString(locale, { month: "long", year: "numeric" })}
+        </b>
+        <button className="iconbtn" type="button" onClick={() => onMonth(shift(1))} aria-label={t("next")}>
+          <Icon name="next" />
+        </button>
       </div>
       <div className="cal">
-        {names.map((n) => <div key={n} className="dow">{n}</div>)}
+        {names.map((n) => (
+          <div key={n} className="dow">
+            {n}
+          </div>
+        ))}
         {cells}
       </div>
       <div className="legend mt">
-        <span><i style={{ background: "var(--ok-soft)" }} />{t("cal_ok")}</span>
-        <span><i style={{ background: "var(--warn-soft)" }} />{t("cal_part")}</span>
-        <span><i style={{ background: "var(--danger-soft)" }} />{t("cal_bad")}</span>
+        <span>
+          <i style={{ background: "var(--ok-soft)" }} />
+          {t("cal_ok")}
+        </span>
+        <span>
+          <i style={{ background: "var(--warn-soft)" }} />
+          {t("cal_part")}
+        </span>
+        <span>
+          <i style={{ background: "var(--danger-soft)" }} />
+          {t("cal_bad")}
+        </span>
       </div>
     </div>
   );

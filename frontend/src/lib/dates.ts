@@ -2,16 +2,35 @@
 const z = (n: number) => String(n).padStart(2, "0");
 
 export const D = {
-  iso(d: Date): string { return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; },
-  parse(s: string): Date { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); },
-  today(): string { return D.iso(new Date()); },
-  add(s: string, n: number): string { const d = D.parse(s); d.setDate(d.getDate() + n); return D.iso(d); },
+  iso(d: Date): string {
+    return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+  },
+  parse(s: string): Date {
+    const [y, m, d] = s.slice(0, 10).split("-").map(Number);
+    return new Date(y, m - 1, d);
+  },
+  today(): string {
+    return D.iso(new Date());
+  },
+  add(s: string, n: number): string {
+    const d = D.parse(s);
+    d.setDate(d.getDate() + n);
+    return D.iso(d);
+  },
   fmt(s: string | null | undefined, locale: string, opts?: Intl.DateTimeFormatOptions): string {
     if (!s) return "";
-    return D.parse(s).toLocaleDateString(locale, opts ?? { day: "2-digit", month: "2-digit", year: "numeric" });
+    return D.parse(s).toLocaleDateString(
+      locale,
+      opts ?? { day: "2-digit", month: "2-digit", year: "numeric" },
+    );
   },
   long(s: string, locale: string): string {
-    return D.parse(s).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    return D.parse(s).toLocaleDateString(locale, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
   },
   dt(s: string | null | undefined, locale: string): string {
     return s ? new Date(s).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }) : "";
@@ -58,7 +77,10 @@ export function resizeImage(file: File, max = 640): Promise<Blob> {
       URL.revokeObjectURL(url);
       c.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/jpeg", 0.85);
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("image")); };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("image"));
+    };
     img.src = url;
   });
 }

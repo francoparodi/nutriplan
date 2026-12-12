@@ -4,7 +4,13 @@ import { Spinner } from "./components/Common";
 import { Shell } from "./layout/Shell";
 import { ForcedPasswordPage, LoginPage, RegisterPage } from "./pages/auth/AuthPages";
 import { HelpPage, ProfilePage } from "./pages/Profile";
-import { DiaryPage, PatientDocumentsPage, PlanPage, ProgressPage, WeightPage } from "./pages/patient/PatientPages";
+import {
+  DiaryPage,
+  PatientDocumentsPage,
+  PlanPage,
+  ProgressPage,
+  WeightPage,
+} from "./pages/patient/PatientPages";
 import { PatientsPage } from "./pages/doctor/Patients";
 import { PatientPage } from "./pages/doctor/PatientPage";
 import { BackupPage, DietsPage } from "./pages/doctor/Diets";

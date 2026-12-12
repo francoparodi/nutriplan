@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-const Ctx = createContext<{ title: string; setTitle: (t: string) => void }>({ title: "", setTitle: () => undefined });
+const Ctx = createContext<{ title: string; setTitle: (t: string) => void }>({
+  title: "",
+  setTitle: () => undefined,
+});
 
 export function TitleProvider({ children }: { children: ReactNode }) {
   const [title, setTitle] = useState("");

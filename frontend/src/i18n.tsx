@@ -19,7 +19,9 @@ function initialLang(): Lang {
   try {
     const l = localStorage.getItem(KEY);
     if (l === "it" || l === "en") return l;
-  } catch { /* storage unavailable */ }
+  } catch {
+    /* storage unavailable */
+  }
   return (navigator.language || "it").toLowerCase().startsWith("it") ? "it" : "en";
 }
 
@@ -27,7 +29,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(initialLang);
   const setLang = useCallback((l: Lang) => {
     setLangState(l);
-    try { localStorage.setItem(KEY, l); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(KEY, l);
+    } catch {
+      /* ignore */
+    }
     document.documentElement.lang = l;
   }, []);
   const value = useMemo<I18nValue>(() => {
@@ -53,5 +59,7 @@ export function storedLang(): Lang | null {
   try {
     const l = localStorage.getItem(KEY);
     return l === "it" || l === "en" ? l : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }

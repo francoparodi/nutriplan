@@ -5,6 +5,7 @@ recognised by their fingerprint - exact SHA-256, or document title + page count,
 name + page count - and the corresponding, already transcribed, plan is created.
 Arbitrary PDFs are not parsed: that would need OCR and is reported as "not recognised".
 """
+
 import hashlib
 import io
 import re
@@ -15,10 +16,20 @@ from ..seed_data import plan_a, plan_b
 from .diet import DietIn
 
 KNOWN = {
-    "plan_a": {"title": "piano_alimentare_a", "pages": 7, "stem": "piano_a", "build": plan_a,
-               "sha256": "2d7b29ef809611b8"},
-    "plan_b": {"title": "piano_alimentare_b", "pages": 6, "stem": "piano_b", "build": plan_b,
-                "sha256": "623ca536f9c181ac"},
+    "plan_a": {
+        "title": "piano_alimentare_a",
+        "pages": 7,
+        "stem": "piano_a",
+        "build": plan_a,
+        "sha256": "2d7b29ef809611b8",
+    },
+    "plan_b": {
+        "title": "piano_alimentare_b",
+        "pages": 6,
+        "stem": "piano_b",
+        "build": plan_b,
+        "sha256": "623ca536f9c181ac",
+    },
 }
 
 
@@ -31,14 +42,14 @@ def identify(data: bytes, filename: str = "") -> str | None:
 
     Raises ValueError("not_pdf") if the content is not a PDF at all."""
     if not data.startswith(b"%PDF"):
-        raise ValueError("not_pdf")
+        raise ValueError("not_pdf") from None
     digest = hashlib.sha256(data).hexdigest()
     try:
         reader = PdfReader(io.BytesIO(data))
         pages = len(reader.pages)
         title = _norm(getattr(reader.metadata, "title", "") or "")
     except Exception:
-        raise ValueError("not_pdf")
+        raise ValueError("not_pdf") from None
     stem = _norm(re.sub(r"\.pdf$", "", filename or "", flags=re.I))
     for key, k in KNOWN.items():
         if digest.startswith(k["sha256"]):

@@ -1,11 +1,10 @@
-import uuid
 from datetime import date, timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
-from sqlalchemy import select, delete
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import config
@@ -13,7 +12,8 @@ from ..db import get_db
 from ..deps import active_user, audit, doctor_user, parse_uuid
 from ..models import Diet, User
 from ..services.diet import DietIn, diet_to_dict, reid_document, save_diet
-from ..services.pdf_import import build as build_import, identify as identify_pdf
+from ..services.pdf_import import build as build_import
+from ..services.pdf_import import identify as identify_pdf
 from ..services.planpdf import plan_pdf
 
 router = APIRouter(prefix="/api/diets", tags=["diets"])
@@ -31,24 +31,35 @@ def _own_diet(db: Session, user: User, did: str, write: bool = False) -> Diet:
 
 
 def _summary(db: Session, d: Diet, names: dict) -> dict:
-    return {"id": str(d.id), "name": d.name, "description": d.description, "status": d.status,
-            "patient_id": str(d.patient_id) if d.patient_id else None,
-            "patient_name": names.get(d.patient_id, ""),
-            "start_date": d.start_date.isoformat() if d.start_date else None,
-            "end_date": d.end_date.isoformat() if d.end_date else None,
-            "updated_at": d.updated_at.isoformat() if d.updated_at else None}
+    return {
+        "id": str(d.id),
+        "name": d.name,
+        "description": d.description,
+        "status": d.status,
+        "patient_id": str(d.patient_id) if d.patient_id else None,
+        "patient_name": names.get(d.patient_id, ""),
+        "start_date": d.start_date.isoformat() if d.start_date else None,
+        "end_date": d.end_date.isoformat() if d.end_date else None,
+        "updated_at": d.updated_at.isoformat() if d.updated_at else None,
+    }
 
 
 @router.get("")
 def list_diets(user: User = Depends(doctor_user), db: Session = Depends(get_db)):
-    names = {u.id: u.full_name for u in db.scalars(
-        select(User).where(User.role == "patient", User.doctor_id == user.id))}
-    return [_summary(db, d, names) for d in db.scalars(
-        select(Diet).where(Diet.doctor_id == user.id).order_by(Diet.updated_at.desc()))]
+    names = {
+        u.id: u.full_name
+        for u in db.scalars(select(User).where(User.role == "patient", User.doctor_id == user.id))
+    }
+    return [
+        _summary(db, d, names)
+        for d in db.scalars(select(Diet).where(Diet.doctor_id == user.id).order_by(Diet.updated_at.desc()))
+    ]
 
 
 @router.post("")
-def create_diet(body: DietIn, request: Request, user: User = Depends(doctor_user), db: Session = Depends(get_db)):
+def create_diet(
+    body: DietIn, request: Request, user: User = Depends(doctor_user), db: Session = Depends(get_db)
+):
     d = Diet(doctor_id=user.id, name=body.name)
     db.add(d)
     db.flush()
@@ -75,7 +86,7 @@ def import_pdf_for(db: Session, doctor: User, data: bytes, filename: str, reques
     try:
         key = identify_pdf(data, filename)
     except ValueError:
-        raise HTTPException(400, "not_a_pdf")
+        raise HTTPException(400, "not_a_pdf") from None
     if not key:
         raise HTTPException(422, "pdf_not_recognized")
     d = Diet(doctor_id=doctor.id, name="tmp")
@@ -86,8 +97,12 @@ def import_pdf_for(db: Session, doctor: User, data: bytes, filename: str, reques
 
 
 @router.post("/import-pdf")
-def import_pdf(request: Request, file: UploadFile = File(...), user: User = Depends(doctor_user),
-               db: Session = Depends(get_db)):
+def import_pdf(
+    request: Request,
+    file: UploadFile = File(...),
+    user: User = Depends(doctor_user),
+    db: Session = Depends(get_db),
+):
     data = file.file.read(config.MAX_UPLOAD_MB * 1024 * 1024 + 1)
     if len(data) > config.MAX_UPLOAD_MB * 1024 * 1024:
         raise HTTPException(413, "file_too_large")
@@ -102,8 +117,9 @@ def get_diet(did: str, user: User = Depends(active_user), db: Session = Depends(
 
 
 @router.put("/{did}")
-def update_diet(did: str, body: DietIn, request: Request, user: User = Depends(doctor_user),
-                db: Session = Depends(get_db)):
+def update_diet(
+    did: str, body: DietIn, request: Request, user: User = Depends(doctor_user), db: Session = Depends(get_db)
+):
     d = _own_diet(db, user, did, write=True)
     save_diet(db, user, d, body)
     audit(db, user, "diet_update", "diet", d.name, request)
@@ -117,15 +133,20 @@ def _overlaps(d: Diet, start: date | None, end: date | None) -> bool:
 
 
 def resolve_conflicts(db: Session, patient_id, diet_id, start, end, resolve: str | None) -> str:
-    """Se il paziente ha gia' una dieta attiva nello stesso periodo serve una decisione del medico.
+    """If the patient already has an active diet in the same period, the doctor must decide.
 
-    resolve='replace': la dieta precedente viene disattivata (terminata il giorno prima della nuova,
-    oppure archiviata se la nuova parte prima/insieme); resolve='pause': la nuova dieta viene assegnata
-    ma messa in pausa. Restituisce lo stato da dare alla nuova dieta."""
+    resolve='replace': the previous diet is deactivated (ended the day before the new one starts,
+    or archived if the new one starts earlier or on the same day); resolve='pause': the new diet is
+    assigned but paused. Returns the status to give to the new diet."""
     if patient_id is None:
         return "active"
-    olds = [d for d in db.scalars(select(Diet).where(
-        Diet.patient_id == patient_id, Diet.status == "active", Diet.id != diet_id)) if _overlaps(d, start, end)]
+    olds = [
+        d
+        for d in db.scalars(
+            select(Diet).where(Diet.patient_id == patient_id, Diet.status == "active", Diet.id != diet_id)
+        )
+        if _overlaps(d, start, end)
+    ]
     if not olds:
         return "active"
     if resolve == "pause":
@@ -149,8 +170,9 @@ class CopyIn(BaseModel):
 
 
 @router.post("/{did}/copy")
-def copy_diet(did: str, body: CopyIn, request: Request, user: User = Depends(doctor_user),
-              db: Session = Depends(get_db)):
+def copy_diet(
+    did: str, body: CopyIn, request: Request, user: User = Depends(doctor_user), db: Session = Depends(get_db)
+):
     src = _own_diet(db, user, did, write=True)
     doc = reid_document(diet_to_dict(db, src))
     doc["name"] = (body.name or f"{src.name} (copia)")[:200]
@@ -171,7 +193,7 @@ class AssignIn(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     status: str = "active"
-    resolve: str | None = None  # replace | pause (vedi resolve_conflicts)
+    resolve: str | None = None  # replace | pause (see resolve_conflicts)
 
 
 def _patient_id(db, user, raw):
@@ -184,8 +206,13 @@ def _patient_id(db, user, raw):
 
 
 @router.post("/{did}/assign")
-def assign_diet(did: str, body: AssignIn, request: Request, user: User = Depends(doctor_user),
-                db: Session = Depends(get_db)):
+def assign_diet(
+    did: str,
+    body: AssignIn,
+    request: Request,
+    user: User = Depends(doctor_user),
+    db: Session = Depends(get_db),
+):
     d = _own_diet(db, user, did, write=True)
     pid = _patient_id(db, user, body.patient_id)
     if body.start_date and body.end_date and body.end_date < body.start_date:
@@ -215,5 +242,8 @@ def diet_pdf(did: str, lang: str = "it", user: User = Depends(active_user), db: 
     doctor = db.get(User, d.doctor_id)
     data = plan_pdf(doc, patient.full_name if patient else "", doctor.full_name if doctor else "", lang)
     fn = "".join(c if c.isalnum() else "_" for c in d.name)[:60]
-    return Response(data, media_type="application/pdf",
-                    headers={"Content-Disposition": f'attachment; filename="{fn}.pdf"'})
+    return Response(
+        data,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{fn}.pdf"'},
+    )

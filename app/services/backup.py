@@ -1,13 +1,15 @@
-"""Backup/ripristino in formato ZIP (JSON + file), per singolo medico o completo."""
+"""Backup/restore as ZIP archives (JSON + files), for a single doctor or the whole system."""
+
 import io
 import json
 import uuid
 import zipfile
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from fastapi import HTTPException
-from sqlalchemy import delete, insert, select, inspect as sa_inspect
+from sqlalchemy import delete, insert, select
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import types as T
 from sqlalchemy.orm import Session
 
@@ -57,11 +59,16 @@ def _pk_name(model) -> str:
 def export_zip(db: Session, scope: str, doctor: User | None = None) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        manifest = {"app": "nutriplan", "version": __version__, "scope": scope,
-                    "created_at": datetime.now(timezone.utc).isoformat(),
-                    "doctor_id": str(doctor.id) if doctor else None,
-                    "doctor_username": doctor.username if doctor else None, "tables": {}}
-        # utenti
+        manifest = {
+            "app": "nutriplan",
+            "version": __version__,
+            "scope": scope,
+            "created_at": datetime.now(UTC).isoformat(),
+            "doctor_id": str(doctor.id) if doctor else None,
+            "doctor_username": doctor.username if doctor else None,
+            "tables": {},
+        }
+        # users
         q = select(User)
         if scope == "doctor":
             q = q.where(User.doctor_id == doctor.id, User.role == "patient")
@@ -81,7 +88,9 @@ def export_zip(db: Session, scope: str, doctor: User | None = None) -> bytes:
                 for c in _cols(model):
                     v = getattr(obj, c.key)
                     if _is_bin(c):
-                        z.writestr(f"files/{model.__tablename__}/{getattr(obj, pk)}/{c.name}.bin", bytes(v or b""))
+                        z.writestr(
+                            f"files/{model.__tablename__}/{getattr(obj, pk)}/{c.name}.bin", bytes(v or b"")
+                        )
                     else:
                         r[c.name] = _ser(v)
                 rows.append(r)
@@ -95,7 +104,7 @@ def _read_zip(data: bytes) -> zipfile.ZipFile:
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile:
-        raise HTTPException(400, "backup_invalid")
+        raise HTTPException(400, "backup_invalid") from None
     total = sum(i.file_size for i in z.infolist())
     if total > config.MAX_BACKUP_MB * 1024 * 1024 * 4:
         raise HTTPException(400, "backup_too_large")
@@ -106,7 +115,7 @@ def restore_zip(db: Session, data: bytes, scope: str, doctor: User | None = None
     z = _read_zip(data)
     names = set(z.namelist())
     if "manifest.json" not in names:
-        raise HTTPException(400, "backup_invalid")
+        raise HTTPException(400, "backup_invalid") from None
     man = json.loads(z.read("manifest.json"))
     if man.get("app") != "nutriplan" or man.get("scope") != scope:
         raise HTTPException(400, "backup_wrong_scope")
@@ -119,7 +128,7 @@ def restore_zip(db: Session, data: bytes, scope: str, doctor: User | None = None
 
     user_rows = load("users")
     try:
-        # 1) elimina il contesto attuale
+        # 1) delete the current data
         if scope == "doctor":
             for model in reversed(SCOPED_TABLES):
                 db.execute(delete(model).where(model.doctor_id == doctor.id))
@@ -131,7 +140,7 @@ def restore_zip(db: Session, data: bytes, scope: str, doctor: User | None = None
                 db.execute(delete(model))
             db.execute(delete(User))
         db.flush()
-        # 2) ripristina
+        # 2) restore
         counts = {}
         ucols = {c.name: c for c in _cols(User)}
         urows = []
@@ -176,6 +185,6 @@ def restore_zip(db: Session, data: bytes, scope: str, doctor: User | None = None
     except HTTPException:
         db.rollback()
         raise
-    except Exception as e:  # dati non coerenti: nessuna modifica
+    except Exception as e:  # inconsistent data: nothing is changed
         db.rollback()
-        raise HTTPException(400, f"backup_invalid: {type(e).__name__}")
+        raise HTTPException(400, f"backup_invalid: {type(e).__name__}") from e
