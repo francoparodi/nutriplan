@@ -1,5 +1,5 @@
 # ---- stage 1: build the React frontend ---------------------------------------
-FROM node:24-alpine AS frontend
+FROM node:25-alpine AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
