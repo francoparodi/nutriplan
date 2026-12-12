@@ -15,7 +15,7 @@ Diario alimentare web per medici/nutrizionisti e pazienti. Il medico crea piani 
 - **Admin**: carico CPU/memoria/disco, utenti collegati, log di attività e di applicazione, utilizzo, attivazione/disattivazione/eliminazione utenti, **spostamento dei pazienti (tutti o alcuni) da un medico a un altro**, importazione diete da PDF, backup completo.
 - Tema chiaro/scuro, italiano/inglese, responsive, sidebar collassabile, login persistente, password monouso per i reset.
 
-I piani dimostrativi trascritti da `piano_a.pdf` e `piano_b.pdf` sono creati insieme ai dati demo. Si possono anche caricare in qualsiasi momento con l'upload dei PDF: il medico da **Diete → Importa da PDF**, l'amministratore da **Importa diete** (scegliendo il medico destinatario). I PDF sono scansioni, quindi vengono riconosciuti dall'impronta (titolo/pagine/hash) e viene creato il piano già trascritto; PDF qualsiasi non vengono interpretati (servirebbe l'OCR).
+Due piani dimostrativi (A e B, trascritti da piani cartacei reali senza i dati personali) sono creati insieme ai dati demo. Si possono anche caricare in qualsiasi momento con l'upload dei PDF: il medico da **Diete → Importa da PDF**, l'amministratore da **Importa diete** (scegliendo il medico destinatario). I PDF sono scansioni, quindi vengono riconosciuti dall'impronta (titolo/pagine/hash) e viene creato il piano già trascritto; PDF qualsiasi non vengono interpretati (servirebbe l'OCR).
 
 ## Avvio rapido (sviluppo)
 ```bash

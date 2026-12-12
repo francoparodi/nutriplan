@@ -628,8 +628,8 @@ def _fake_pdf(title, pages):
 
 def test_import_diet_from_pdf(login, app_client):
     med, fr, adm = login("medico"), login("mario"), login("admin")
-    mario = _fake_pdf("Piano_alimentare_A", 7)
-    r = med.post("/api/diets/import-pdf", files={"file": ("qualsiasi.pdf", mario, "application/pdf")})
+    plan_a_pdf = _fake_pdf("Piano_alimentare_A", 7)
+    r = med.post("/api/diets/import-pdf", files={"file": ("qualsiasi.pdf", plan_a_pdf, "application/pdf")})
     assert r.status_code == 200, r.text
     d = r.json()
     assert (
@@ -637,9 +637,9 @@ def test_import_diet_from_pdf(login, app_client):
         and len(d["groups"]) == 9
         and [m["name"] for m in d["meals"]][:3] == ["Colazione", "Metà mattina", "Pranzo"]
     )
-    anna = _fake_pdf("scan_0001", 6)
+    plan_b_pdf = _fake_pdf("scan_0001", 6)
     r = med.post(
-        "/api/diets/import-pdf", files={"file": ("piano_b.pdf", anna, "application/pdf")}
+        "/api/diets/import-pdf", files={"file": ("piano_b.pdf", plan_b_pdf, "application/pdf")}
     )  # recognised by file name
     assert r.status_code == 200 and len(r.json()["groups"]) == 6
     # unknown / not a PDF / patient
@@ -657,7 +657,7 @@ def test_import_diet_from_pdf(login, app_client):
     )
     assert (
         fr.post(
-            "/api/diets/import-pdf", files={"file": ("piano_a.pdf", mario, "application/pdf")}
+            "/api/diets/import-pdf", files={"file": ("piano_a.pdf", plan_a_pdf, "application/pdf")}
         ).status_code
         == 403
     )
@@ -668,14 +668,14 @@ def test_import_diet_from_pdf(login, app_client):
     r = adm.post(
         "/api/admin/import-diet-pdf",
         data={"doctor_id": doc_id},
-        files={"file": ("piano_a.pdf", mario, "application/pdf")},
+        files={"file": ("piano_a.pdf", plan_a_pdf, "application/pdf")},
     )
     assert r.status_code == 200 and r.json()["doctor"] == "medico"
     assert (
         adm.post(
             "/api/admin/import-diet-pdf",
             data={"doctor_id": "nope"},
-            files={"file": ("piano_a.pdf", mario, "application/pdf")},
+            files={"file": ("piano_a.pdf", plan_a_pdf, "application/pdf")},
         ).status_code
         == 400
     )
