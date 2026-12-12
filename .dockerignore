@@ -14,5 +14,4 @@ app/static
 __pycache__
 *.pyc
 *.pdf
-!app/samples/*.pdf
 tests
