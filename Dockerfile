@@ -7,7 +7,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---- stage 2: API + built frontend --------------------------------------------
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 # Release identification (git tag or commit), stamped by scripts/release.sh and shown in the web interface
