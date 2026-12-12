@@ -1,0 +1,34 @@
+name: Branch policy
+
+# Git flow: feature branches are merged into develop through pull requests,
+# and only develop is merged into main (one pull request per release).
+# Make the "Source branch" check required in the protection rules of main and develop.
+
+on:
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  source-branch:
+    name: Source branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the source branch of the pull request
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$BASE" = "main" ] && { [ "$HEAD" != "develop" ] || [ "$HEAD_REPO" != "$REPO" ]; }; then
+            echo "::error::Only develop can be merged into main (source: $HEAD_REPO:$HEAD)."
+            exit 1
+          fi
+          if [ "$BASE" = "develop" ] && [ "$HEAD" = "main" ] && [ "$HEAD_REPO" = "$REPO" ]; then
+            echo "::error::Open the pull request from a feature branch, not from main."
+            exit 1
+          fi
+          echo "$HEAD_REPO:$HEAD -> $BASE is allowed."
