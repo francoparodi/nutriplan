@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Removed
+- The "Example PDF" download and the bundled sample PDF: it was a real
+  person's meal plan. Known plans can still be imported from their own PDFs.
+
 ## [1.0.1] - 2026-12-12
 
 ### Added
@@ -25,5 +31,6 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 First release: meal plans, patient diary, progress charts, patient records,
 PDF/Excel reports, per-doctor backups, administration and HTTPS deployment.
 
+[Unreleased]: https://github.com/francoparodi/nutriplan/compare/v1.0.1...develop
 [1.0.1]: https://github.com/francoparodi/nutriplan/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/francoparodi/nutriplan/releases/tag/v1.0.0
