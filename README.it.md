@@ -39,15 +39,17 @@ Container: `nutriplan-db`, `nutriplan-backend`, `nutriplan-frontend`. I file del
 
 Test automatici (usano il database `nutriplan_test`, creato da soli e azzerato a ogni esecuzione):
 ```bash
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
+python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 TEST_DATABASE_URL=postgresql+psycopg://nutriplan:<POSTGRES_PASSWORD>@localhost:55432/nutriplan_test \
-  .venv/bin/python -m pytest tests
+  .venv/bin/python -m pytest --cov=app
 ```
 
 Controlli del frontend senza installare Node (usa un container):
 ```bash
-docker run --rm -v "$PWD/frontend":/w -w /w node:24-alpine sh -c "npm ci && npx tsc --noEmit && npx vite build"
+docker run --rm -v "$PWD/frontend":/w -w /w node:24-alpine sh -c "npm ci && npm run format:check && npx tsc --noEmit && npx vite build"
 ```
+
+Stile del codice: [Ruff](https://docs.astral.sh/ruff/) (lint e formattazione) per Python, [Prettier](https://prettier.io/) per il frontend. Installare una volta gli hook git con `.venv/bin/pre-commit install`; `pre-commit run --all-files` esegue tutti i controlli. La CI (GitHub Actions) esegue gli hook, i test del backend su PostgreSQL e il type check e la build del frontend a ogni push e pull request.
 
 ---
 
