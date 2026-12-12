@@ -1,0 +1,31 @@
+# Tool configuration only: the application is deployed as a Docker image
+# (see Dockerfile) and its dependencies are pinned in requirements*.txt.
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["frontend"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "C4", "SIM", "RUF"]
+ignore = [
+    "E501",   # line length is handled by the formatter
+    "RUF001", # en dashes in PDF and report texts are intentional typography
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The test settings must be in the environment before the application is imported.
+"tests/conftest.py" = ["E402"]
+# Compact builders (I = item, O = option) keep the transcribed meal plans readable.
+"app/seed_data.py" = ["E741", "E743"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies and parameters through calls in default values.
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body",
+    "fastapi.File", "fastapi.Form", "fastapi.Header", "fastapi.Cookie",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

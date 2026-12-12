@@ -12,3 +12,18 @@ dist/
 # Personal source documents (health data of real people): kept locally, not published
 /piano_a.pdf
 /piano_b.pdf
+
+# Tooling caches
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+
+# Local tool folders
+.claude/
+CLAUDE.md
